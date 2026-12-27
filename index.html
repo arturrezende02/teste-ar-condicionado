@@ -146,6 +146,15 @@
   .gas-verdito ul { margin: 8px 0 0; padding-left: 20px; font-size: .9rem; }
   .gas-num { font-size: 1.6rem; font-weight: 800; }
 
+  .ideais { margin-top: 14px; border: 1px solid var(--info-bd); background: var(--info-bg);
+            border-radius: 12px; padding: 14px; }
+  .ideais-tit { font-weight: 700; color: var(--info-fg); font-size: 1rem; }
+  .ideais .field-note { margin: 2px 0 10px; }
+  .ideal-row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
+               padding: 8px 0; border-top: 1px solid var(--info-bd); font-size: .9rem; }
+  .ideal-row span { color: var(--info-fg); }
+  .ideal-row b { font-weight: 700; text-align: right; }
+
   .note { font-size: .78rem; color: var(--muted); margin-top: 10px; }
   details { margin-top: 10px; font-size: .85rem; }
   details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
@@ -301,6 +310,7 @@
     <div class="card">
       <h2>3 · Preciso colocar gás?</h2>
       <div id="gasBox"></div>
+      <div id="ideaisBox" class="ideais hidden"></div>
       <div class="btn-row">
         <button type="button" class="sec" data-goto="2">← Voltar</button>
         <button type="button" data-goto="4">Ir para as leituras →</button>
@@ -577,6 +587,71 @@ function calcularGas() {
   }
   box.className = "gas-verdito " + cls;
   box.innerHTML = html;
+
+  renderIdeais();
+}
+
+/* ---------- Leituras ideais esperadas (passo 3) ---------- */
+// Calcula os alvos de referência a partir do modelo e das faixas editáveis.
+function calcularIdeais() {
+  const gas = document.getElementById("gas").value;
+  const pMin = num("pMin"), pMax = num("pMax");
+  const corrNom = num("corrNom");
+  const shOkMin = num("shOkMin"), shOkMax = num("shOkMax");
+  const dtOkMin = num("dtOkMin"), dtOkMax = num("dtOkMax");
+  const ampOkMin = num("ampOkMin"), ampOkMax = num("ampOkMax");
+
+  const linhas = [];
+
+  if (!isNaN(pMin) && !isNaN(pMax)) {
+    linhas.push(["Pressão de sucção", fmt(pMin,0) + " a " + fmt(pMax,0) + " psi"]);
+  }
+
+  let satMin = null, satMax = null;
+  if (!isNaN(pMin) && !isNaN(pMax)) {
+    satMin = tempSaturacao(gas, pMin);
+    satMax = tempSaturacao(gas, pMax);
+    if (satMin !== null && satMax !== null) {
+      linhas.push(["Temp. de saturação (na faixa)", fmt(satMin,1) + " a " + fmt(satMax,1) + " °C"]);
+    }
+  }
+
+  if (!isNaN(shOkMin) && !isNaN(shOkMax)) {
+    linhas.push(["Superaquecimento", fmt(shOkMin,1) + " a " + fmt(shOkMax,1) + " °C"]);
+  }
+
+  // Temp. do tubo de sucção ideal = saturação + superaquecimento
+  if (satMin !== null && satMax !== null && !isNaN(shOkMin) && !isNaN(shOkMax)) {
+    linhas.push(["Temp. do tubo de sucção", fmt(satMin + shOkMin,1) + " a " + fmt(satMax + shOkMax,1) + " °C"]);
+  }
+
+  if (!isNaN(dtOkMin) && !isNaN(dtOkMax)) {
+    linhas.push(["ΔT do ar (retorno − insuflado)", fmt(dtOkMin,1) + " a " + fmt(dtOkMax,1) + " °C"]);
+  }
+
+  if (!isNaN(ampOkMin) && !isNaN(ampOkMax)) {
+    let v = fmt(ampOkMin,0) + " a " + fmt(ampOkMax,0) + "% da nominal";
+    if (!isNaN(corrNom)) v += " (" + fmt(corrNom * ampOkMin / 100,1) + " a " + fmt(corrNom * ampOkMax / 100,1) + " A)";
+    linhas.push(["Corrente", v]);
+  }
+
+  return linhas;
+}
+
+function renderIdeais() {
+  const box = document.getElementById("ideaisBox");
+  if (!box) return;
+  const gas = document.getElementById("gas").value;
+  const linhas = calcularIdeais();
+  if (!linhas.length) { box.classList.add("hidden"); return; }
+
+  let html = '<div class="ideais-tit">Leituras ideais esperadas</div>' +
+             '<p class="field-note">Alvos de referência para este modelo e gás ' + gas + '. Use na hora de medir no passo 4.</p>';
+  linhas.forEach(function (l) {
+    html += '<div class="ideal-row"><span>' + l[0] + '</span><b>' + l[1] + '</b></div>';
+  });
+  box.innerHTML = html;
+  box.classList.remove("hidden");
 }
 
 /* ---------- Classificação ---------- */
@@ -898,7 +973,12 @@ function montarRelatorioIA() {
   L.push("Estado do aparelho: " + (est ? ESTADO_LABEL[est] : "(não informado)"));
   L.push("Veredito de gás: " + vereditoGasTexto());
   L.push("");
-  L.push("=== LEITURAS ===");
+  L.push("=== LEITURAS IDEAIS ESPERADAS (alvos de referência) ===");
+  const ideais = calcularIdeais();
+  if (ideais.length) ideais.forEach(function (l) { L.push(l[0] + ": " + l[1]); });
+  else L.push("(não calculadas — faltam dados do modelo)");
+  L.push("");
+  L.push("=== LEITURAS MEDIDAS ===");
   L.push("Pressão de sucção: " + (isNaN(num("pLida")) ? "—" : fmt(num("pLida"),0) + " psi"));
   L.push("Temp. tubo de sucção: " + (isNaN(num("tTubo")) ? "—" : fmt(num("tTubo"),1) + " °C"));
   L.push("Ar de retorno / insuflado: " + (isNaN(num("tRetorno")) ? "—" : fmt(num("tRetorno"),1) + " °C") + " / " + (isNaN(num("tInsufla")) ? "—" : fmt(num("tInsufla"),1) + " °C"));
