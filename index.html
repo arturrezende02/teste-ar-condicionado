@@ -97,6 +97,15 @@
           border-radius: 10px; padding: 12px 14px; font-size: .9rem; margin-bottom: 12px; }
   .diag strong { display: block; margin-bottom: 3px; }
 
+  .solucoes { background: #fff8ec; color: #6b4e00; border: 1px solid var(--warn-bd);
+              border-radius: 10px; padding: 12px 14px; font-size: .9rem; margin-bottom: 12px; }
+  .solucoes > strong { display: block; margin-bottom: 8px; font-size: .95rem; }
+  .sol-item { margin-bottom: 10px; }
+  .sol-item:last-child { margin-bottom: 0; }
+  .sol-tit { font-weight: 700; margin-bottom: 2px; }
+  .solucoes ul { margin: 4px 0 0; padding-left: 20px; }
+  .solucoes li { margin-bottom: 3px; }
+
   .note { font-size: .78rem; color: var(--muted); margin-top: 10px; }
   details { margin-top: 10px; font-size: .85rem; }
   details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
@@ -275,6 +284,7 @@
   <div id="resultado" class="hidden" style="margin-top:18px;">
     <div id="finalBox" class="final"></div>
     <div id="diagBox" class="diag hidden"></div>
+    <div id="solucoesBox" class="solucoes hidden"></div>
     <div id="itensBox"></div>
     <div class="note">
       O resultado OK não confirma o peso exato do gás, o que só a recarga por balança garante.
@@ -459,12 +469,12 @@ function avaliar() {
     itens.push({ nome:"Pressão de sucção", val:"falta leitura", status:"info" });
   } else if (erroPressao) {
     temBad = true;
-    itens.push({ nome:"Pressão de sucção", val:fmt(pLida,0)+" psi — fora da tabela ("+gas+")", status:"bad", err:true });
+    itens.push({ nome:"Pressão de sucção", val:fmt(pLida,0)+" psi — fora da tabela ("+gas+")", status:"bad", err:true, key:"pressao", pos:"erro" });
   } else {
     pCls = classificarPressao(pLida, pMin, pMax, pTol);
     if (pCls.status === "bad") temBad = true;
     else if (pCls.status === "warn") temWarn = true;
-    itens.push({ nome:"Pressão de sucção", val:fmt(pLida,0)+" psi (faixa "+fmt(pMin,0)+"–"+fmt(pMax,0)+")", status:pCls.status });
+    itens.push({ nome:"Pressão de sucção", val:fmt(pLida,0)+" psi (faixa "+fmt(pMin,0)+"–"+fmt(pMax,0)+")", status:pCls.status, key:"pressao", pos:pCls.pos });
   }
 
   /* ---- Superaquecimento ---- */
@@ -477,7 +487,7 @@ function avaliar() {
   } else {
     shStatus = classificarFaixa(superaq, shOkMin, shOkMax, shWarnMin, shWarnMax);
     if (shStatus === "bad") temBad = true; else if (shStatus === "warn") temWarn = true;
-    itens.push({ nome:"Superaquecimento", val:fmt(superaq,1)+" °C (sat. "+fmt(tSat,1)+" °C)", status:shStatus });
+    itens.push({ nome:"Superaquecimento", val:fmt(superaq,1)+" °C (sat. "+fmt(tSat,1)+" °C)", status:shStatus, key:"superaq", pos:(superaq < shOkMin ? "baixo" : (superaq > shOkMax ? "alto" : "ok")) });
   }
 
   /* ---- ΔT ar ---- */
@@ -489,7 +499,7 @@ function avaliar() {
     dt = tRet - tIns;
     dtStatus = classificarFaixa(dt, dtOkMin, dtOkMax, dtWarnMin, dtWarnMax);
     if (dtStatus === "bad") temBad = true; else if (dtStatus === "warn") temWarn = true;
-    itens.push({ nome:"ΔT do ar (retorno − insuflado)", val:fmt(dt,1)+" °C", status:dtStatus });
+    itens.push({ nome:"ΔT do ar (retorno − insuflado)", val:fmt(dt,1)+" °C", status:dtStatus, key:"dt", pos:(dt < dtOkMin ? "baixo" : (dt > dtOkMax ? "alto" : "ok")) });
   }
 
   /* ---- Corrente ---- */
@@ -501,7 +511,7 @@ function avaliar() {
     pct = corrLida / corrNom * 100;
     ampStatus = classificarCorrente(pct, ampOkMin, ampOkMax, ampWarnMax);
     if (ampStatus === "bad") temBad = true; else if (ampStatus === "warn") temWarn = true;
-    itens.push({ nome:"Corrente", val:fmt(corrLida,1)+" A ("+fmt(pct,0)+"% da nominal)", status:ampStatus });
+    itens.push({ nome:"Corrente", val:fmt(corrLida,1)+" A ("+fmt(pct,0)+"% da nominal)", status:ampStatus, key:"corrente", pos:(pct < ampOkMin ? "baixo" : (pct > ampOkMax ? "alto" : "ok")) });
   }
 
   /* ---- Comprimento e desnível ---- */
@@ -510,14 +520,15 @@ function avaliar() {
     incompleto = true;
     itens.push({ nome:"Comprimento e desnível", val:"falta leitura", status:"info" });
   } else {
+    let cdPos = "ok";
     if ((!isNaN(compMax) && compInst > compMax) || (!isNaN(desnMax) && desnInst > desnMax)) {
-      cdStatus = "bad"; temBad = true;
+      cdStatus = "bad"; temBad = true; cdPos = "excede";
     } else if (compInst <= 2) {
-      cdStatus = "warn"; temWarn = true;
+      cdStatus = "warn"; temWarn = true; cdPos = "curto";
     } else {
       cdStatus = "ok";
     }
-    itens.push({ nome:"Comprimento e desnível", val:fmt(compInst,1)+" m / "+fmt(desnInst,1)+" m (máx "+fmt(compMax,0)+" / "+fmt(desnMax,0)+")", status:cdStatus });
+    itens.push({ nome:"Comprimento e desnível", val:fmt(compInst,1)+" m / "+fmt(desnInst,1)+" m (máx "+fmt(compMax,0)+" / "+fmt(desnMax,0)+")", status:cdStatus, key:"compdesn", pos:cdPos });
   }
 
   /* ---- Gás (informativo) ---- */
@@ -565,10 +576,110 @@ function avaliar() {
     else if (pAlta && shAlto) diag = "Carga térmica alta ou modo de teste não ativado.";
   }
 
-  renderResultado(finalKey, finalTxt, finalSub, diag, itens);
+  /* ---- Possíveis soluções (só quando NÃO OK ou com ressalvas) ---- */
+  const solucoes = montarSolucoes(finalKey, itens);
+
+  renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes);
 }
 
-function renderResultado(finalKey, finalTxt, finalSub, diag, itens) {
+/* Monta lista de ações sugeridas a partir dos itens com problema.
+   Só gera sugestões quando o resultado é NÃO OK ("bad") ou OK COM RESSALVAS ("warn"). */
+function montarSolucoes(finalKey, itens) {
+  if (finalKey !== "bad" && finalKey !== "warn") return [];
+  const probs = itens.filter(function (it) { return it.status === "bad" || it.status === "warn"; });
+  const grupos = [];
+
+  probs.forEach(function (it) {
+    let titulo = null, acoes = null;
+
+    if (it.key === "pressao" && it.pos === "erro") {
+      titulo = "Pressão fora da tabela — revise a leitura";
+      acoes = [
+        "Confirme se o gás selecionado é o mesmo da etiqueta do aparelho.",
+        "Verifique se o manifold é próprio para o gás e se está bem conectado na válvula de serviço do tubo grosso.",
+        "Releia a pressão com o compressor estabilizado (15–20 min em modo frio)."
+      ];
+    } else if (it.key === "pressao" && it.pos === "baixa") {
+      titulo = "Pressão de sucção baixa";
+      acoes = [
+        "Procure vazamento nas porcas flange e conexões (espuma / detector).",
+        "Confirme a carga de gás pela balança — pode estar faltando gás.",
+        "Cheque restrição na linha de líquido (filtro secador ou capilar entupido) e a abertura total das válvulas da condensadora.",
+        "Garanta bom fluxo de ar: filtros limpos e serpentina da evaporadora desobstruída."
+      ];
+    } else if (it.key === "pressao" && it.pos === "alta") {
+      titulo = "Pressão de sucção alta";
+      acoes = [
+        "Verifique excesso de gás — recupere e recarregue pela balança conforme a carga de fábrica + adicional.",
+        "Confirme se o modo de teste (refrigeração forçada) está ativado em aparelho inverter.",
+        "Cheque a ventilação da condensadora: serpentina suja, ventilador fraco ou ambiente muito quente.",
+        "Reduza a carga térmica do ambiente (portas/janelas, sol direto)."
+      ];
+    } else if (it.key === "superaq" && it.pos === "alto") {
+      titulo = "Superaquecimento alto";
+      acoes = [
+        "Indício de pouco gás: verifique vazamento e confira a carga pela balança.",
+        "Cheque restrição na linha (filtro secador, capilar/válvula de expansão).",
+        "Confirme que as válvulas de serviço estão totalmente abertas."
+      ];
+    } else if (it.key === "superaq" && it.pos === "baixo") {
+      titulo = "Superaquecimento baixo";
+      acoes = [
+        "Indício de excesso de gás: recupere e recarregue pela balança.",
+        "Risco de líquido voltando ao compressor — não deixe operar muito tempo assim.",
+        "Confirme a leitura de temperatura do tubo (sensor isolado do ar ambiente)."
+      ];
+    } else if (it.key === "dt" && it.pos === "baixo") {
+      titulo = "ΔT do ar baixo (resfria pouco)";
+      acoes = [
+        "Verifique fluxo de ar: filtros, serpentina da evaporadora e velocidade do ventilador.",
+        "Confirme a carga de gás e se não há vazamento.",
+        "Garanta que a medição foi em modo frio, 16 °C e ventilação máxima."
+      ];
+    } else if (it.key === "dt" && it.pos === "alto") {
+      titulo = "ΔT do ar alto";
+      acoes = [
+        "Cheque se o fluxo de ar não está restrito (filtro ou duto parcialmente obstruído).",
+        "Confirme a velocidade do ventilador da evaporadora.",
+        "Reveja o ponto de medição do ar de retorno e insuflado."
+      ];
+    } else if (it.key === "corrente" && it.pos === "alto") {
+      titulo = "Corrente acima do normal";
+      acoes = [
+        "Verifique excesso de gás e pressão de alta elevada.",
+        "Cheque a ventilação da condensadora (serpentina suja / ventilador).",
+        "Confirme a tensão de alimentação e o aperto das conexões elétricas.",
+        "Meça com o compressor estabilizado; corrente de partida é sempre maior."
+      ];
+    } else if (it.key === "corrente" && it.pos === "baixo") {
+      titulo = "Corrente abaixo do normal";
+      acoes = [
+        "Pode indicar pouco gás ou compressor sem carga — confira pressão e carga de gás.",
+        "Em inverter, a corrente baixa pode ser só modulação; use o modo de teste.",
+        "Confirme a corrente nominal cadastrada para o modelo."
+      ];
+    } else if (it.key === "compdesn" && it.pos === "excede") {
+      titulo = "Comprimento ou desnível acima do máximo";
+      acoes = [
+        "Encurte a tubulação ou reposicione as unidades dentro dos limites do manual.",
+        "Se o comprimento for inevitável, confirme o acréscimo de gás (g por metro) e revise a capacidade.",
+        "Respeite o desnível máximo e faça o sifão se a evaporadora ficar acima da condensadora."
+      ];
+    } else if (it.key === "compdesn" && it.pos === "curto") {
+      titulo = "Tubulação muito curta";
+      acoes = [
+        "Comprimento de 2 m ou menos dificulta a troca de calor; se possível, use o mínimo recomendado (acima de 2 m).",
+        "Evite curvas muito apertadas e amassados no tubo."
+      ];
+    }
+
+    if (titulo && acoes) grupos.push({ titulo: titulo, acoes: acoes });
+  });
+
+  return grupos;
+}
+
+function renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes) {
   const box = document.getElementById("resultado");
   box.classList.remove("hidden");
 
@@ -582,6 +693,20 @@ function renderResultado(finalKey, finalTxt, finalSub, diag, itens) {
     db.innerHTML = "<strong>Diagnóstico provável</strong>" + diag;
   } else {
     db.classList.add("hidden");
+  }
+
+  const sb = document.getElementById("solucoesBox");
+  if (solucoes && solucoes.length) {
+    let html = '<strong>Possíveis soluções</strong>';
+    solucoes.forEach(function (g) {
+      html += '<div class="sol-item"><div class="sol-tit">' + g.titulo + '</div><ul>';
+      g.acoes.forEach(function (a) { html += '<li>' + a + '</li>'; });
+      html += '</ul></div>';
+    });
+    sb.innerHTML = html;
+    sb.classList.remove("hidden");
+  } else {
+    sb.classList.add("hidden");
   }
 
   const ib = document.getElementById("itensBox");
