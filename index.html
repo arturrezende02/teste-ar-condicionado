@@ -152,6 +152,10 @@
   .ranges-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
   .hidden { display: none; }
   .err { color: var(--bad-fg); font-weight: 600; }
+  .ia-texto { width: 100%; min-height: 180px; margin-top: 10px; padding: 10px; font-size: 13px;
+              font-family: ui-monospace, "Cascadia Code", Consolas, monospace; line-height: 1.45;
+              border: 1px solid var(--line); border-radius: 8px; background: #fbfdff; color: var(--ink);
+              white-space: pre; overflow: auto; resize: vertical; }
 </style>
 </head>
 <body>
@@ -379,6 +383,17 @@
         O resultado OK não confirma o peso exato do gás, o que só a recarga por balança garante.
         Temperatura de saturação por interpolação linear da tabela do manual; pressão fora da tabela gera erro.
       </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h2>Levar para uma IA</h2>
+        <p class="field-note" style="margin-top:-6px;">Gera um texto com todos os dados e instruções para uma IA (ChatGPT, Claude, Gemini…) buscar soluções.</p>
+        <div class="btn-row">
+          <button type="button" id="btnCopiarIA">📋 Copiar para IA</button>
+          <button type="button" class="ghost" id="btnCompartilharIA">↗ Compartilhar</button>
+        </div>
+        <div id="iaStatus" class="ia-soon hidden" style="margin-top:10px;"></div>
+        <textarea id="iaTexto" class="ia-texto hidden" readonly></textarea>
+      </div>
     </div>
   </section>
 </div>
@@ -409,6 +424,7 @@ const MODELO_PADRAO = {
 
 const STORE_KEY = "ac_modelos_v1";
 const NOVO = "__novo__";
+let ultimaAvaliacao = null; // guarda o resultado da última avaliação para o relatório da IA
 
 /* ---------- Utilidades ---------- */
 function num(id) {
@@ -714,6 +730,7 @@ function avaliar() {
   }
 
   const solucoes = montarSolucoes(finalKey, itens);
+  ultimaAvaliacao = { finalTxt: finalTxt, finalSub: finalSub, diag: diag, itens: itens, solucoes: solucoes, superaq: superaq };
   renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes);
 }
 
@@ -825,6 +842,124 @@ function renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes) {
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+/* ---------- Relatório para IA ---------- */
+const ESTADO_LABEL = {
+  novo: "Novo, nunca usado (carga de fábrica na condensadora)",
+  com_gas: "Usado, mas já veio com gás (não recolhido)",
+  recolhido: "Antigo, gás recolhido (pump-down feito)",
+  sem_gas: "Antigo, sem gás (sistema aberto/vazio)"
+};
+
+function vereditoGasTexto() {
+  const compInst = num("compInst"), compPad = num("compPad"), gramaMetro = num("gramaMetro");
+  const cargaFab = num("cargaFab"), compMax = num("compMax");
+  const estado = estadoSelecionado();
+  const gas = document.getElementById("gas").value;
+  if (isNaN(compInst) || estado === null) return "Não calculado (faltam comprimento e/ou estado do aparelho).";
+
+  const extra = Math.max(0, compInst - (isNaN(compPad) ? 0 : compPad)) * (isNaN(gramaMetro) ? 0 : gramaMetro);
+  const total = (isNaN(cargaFab) ? 0 : cargaFab) + extra;
+  const acimaPadrao = !isNaN(compPad) && compInst > compPad;
+  const excede = !isNaN(compMax) && compInst > compMax;
+  let txt;
+  if (estado === "novo" || estado === "com_gas") {
+    txt = (acimaPadrao && extra > 0)
+      ? "ADICIONAR GÁS: +" + fmt(extra,0) + " g de " + gas + " (carga de fábrica já está no sistema; total de referência " + fmt(total,0) + " g)."
+      : "NÃO precisa adicionar gás: tubulação dentro do comprimento padrão; a carga de fábrica cobre a instalação.";
+  } else {
+    txt = "CARREGAR DO ZERO: " + fmt(total,0) + " g de " + gas + " (fábrica " + fmt(cargaFab,0) + " g" + (extra > 0 ? " + " + fmt(extra,0) + " g pelo comprimento extra" : "") + ")."
+        + (estado === "sem_gas" ? " Fazer teste de estanqueidade e vácuo antes de carregar." : " Sistema vazio após pump-down.");
+  }
+  if (excede) txt += " ATENÇÃO: comprimento acima do máximo do modelo (" + fmt(compMax,0) + " m).";
+  return txt;
+}
+
+function montarRelatorioIA() {
+  const L = [];
+  const gas = document.getElementById("gas").value;
+  const modelo = document.getElementById("modelo").value === NOVO
+    ? (document.getElementById("novoNome").value || "(novo modelo)")
+    : document.getElementById("modelo").value;
+
+  L.push("Sou técnico instalando/avaliando um ar-condicionado split e preciso de ajuda para encontrar e resolver problemas.");
+  L.push("Com base nos dados abaixo, por favor: (1) diga se o aparelho está operando bem; (2) aponte as causas mais prováveis de qualquer anomalia; (3) liste, em ordem de prioridade, as verificações e soluções práticas; (4) alerte sobre riscos de segurança. Seja objetivo e técnico.");
+  L.push("");
+  L.push("=== APARELHO (etiqueta) ===");
+  L.push("Modelo: " + modelo);
+  L.push("Gás: " + gas);
+  L.push("Capacidade: " + fmt(num("btu"),0) + " BTU/h | Tensão: " + fmt(num("tensao"),0) + " V | Corrente nominal: " + fmt(num("corrNom"),1) + " A");
+  L.push("Carga de fábrica: " + fmt(num("cargaFab"),0) + " g | Comprimento padrão: " + fmt(num("compPad"),0) + " m | +" + fmt(num("gramaMetro"),0) + " g por metro extra");
+  L.push("Máximos: comprimento " + fmt(num("compMax"),0) + " m, desnível " + fmt(num("desnMax"),0) + " m");
+  L.push("Faixa de pressão de sucção do modelo: " + fmt(num("pMin"),0) + "–" + fmt(num("pMax"),0) + " psi");
+  L.push("");
+  L.push("=== INSTALAÇÃO ===");
+  L.push("Comprimento da tubulação: " + fmt(num("compInst"),1) + " m | Desnível: " + fmt(num("desnInst"),1) + " m");
+  const est = estadoSelecionado();
+  L.push("Estado do aparelho: " + (est ? ESTADO_LABEL[est] : "(não informado)"));
+  L.push("Veredito de gás: " + vereditoGasTexto());
+  L.push("");
+  L.push("=== LEITURAS ===");
+  L.push("Pressão de sucção: " + (isNaN(num("pLida")) ? "—" : fmt(num("pLida"),0) + " psi"));
+  L.push("Temp. tubo de sucção: " + (isNaN(num("tTubo")) ? "—" : fmt(num("tTubo"),1) + " °C"));
+  L.push("Ar de retorno / insuflado: " + (isNaN(num("tRetorno")) ? "—" : fmt(num("tRetorno"),1) + " °C") + " / " + (isNaN(num("tInsufla")) ? "—" : fmt(num("tInsufla"),1) + " °C"));
+  L.push("Temp. externa: " + (isNaN(num("tExterna")) ? "—" : fmt(num("tExterna"),1) + " °C"));
+  L.push("Corrente lida: " + (isNaN(num("corrLida")) ? "—" : fmt(num("corrLida"),1) + " A"));
+  const prep = [];
+  if (document.getElementById("chkFiltros").checked) prep.push("filtros limpos");
+  if (document.getElementById("chkFrio").checked) prep.push("modo frio");
+  if (document.getElementById("chkTempo").checked) prep.push("15 min+");
+  L.push("Condições de medição: " + (prep.length ? prep.join(", ") : "nenhuma marcada"));
+  L.push("");
+  L.push("=== RESULTADO DA PÁGINA ===");
+  if (ultimaAvaliacao) {
+    L.push("Veredito: " + ultimaAvaliacao.finalTxt + " — " + ultimaAvaliacao.finalSub);
+    if (ultimaAvaliacao.diag) L.push("Diagnóstico provável: " + ultimaAvaliacao.diag);
+    L.push("Itens avaliados:");
+    ultimaAvaliacao.itens.forEach(function (it) {
+      L.push("  - " + it.nome + ": " + it.val + " [" + TAG[it.status] + "]");
+    });
+  } else {
+    L.push("(ainda não avaliado nesta sessão — rode \"Avaliar funcionamento\" para incluir o veredito)");
+  }
+  L.push("");
+  L.push("Observação: as faixas de avaliação são referências de campo, não valores do fabricante; o OK não confirma o peso exato do gás.");
+  return L.join("\n");
+}
+
+function mostrarStatusIA(msg) {
+  const s = document.getElementById("iaStatus");
+  s.textContent = msg;
+  s.classList.remove("hidden");
+}
+
+function copiarParaIA() {
+  const txt = montarRelatorioIA();
+  const ta = document.getElementById("iaTexto");
+  ta.value = txt;
+  ta.classList.remove("hidden");
+  function fallback() {
+    ta.focus(); ta.select();
+    try { document.execCommand("copy"); mostrarStatusIA("Texto copiado! Cole numa IA (ChatGPT, Claude, Gemini…). Se não copiou, selecione o texto abaixo e copie manualmente."); }
+    catch (e) { mostrarStatusIA("Selecione o texto abaixo e copie manualmente (Ctrl+C)."); }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt)
+      .then(function () { mostrarStatusIA("Texto copiado! Cole numa IA (ChatGPT, Claude, Gemini…)."); })
+      .catch(fallback);
+  } else { fallback(); }
+}
+
+function compartilharIA() {
+  const txt = montarRelatorioIA();
+  if (navigator.share) {
+    navigator.share({ title: "Diagnóstico ar-condicionado", text: txt })
+      .catch(function () { /* usuário cancelou */ });
+  } else {
+    copiarParaIA();
+    mostrarStatusIA("Compartilhamento nativo indisponível neste navegador — o texto foi copiado; cole numa IA.");
+  }
+}
+
 /* ---------- Eventos ---------- */
 function salvarModeloAtual() {
   const sel = document.getElementById("modelo");
@@ -849,6 +984,9 @@ function limparLeituras() {
   ["pLida","tTubo","tExterna","tRetorno","tInsufla","corrLida"].forEach(function(id){ setVal(id,""); });
   ["chkFiltros","chkFrio","chkTempo"].forEach(function(id){ document.getElementById(id).checked = false; });
   document.getElementById("resultado").classList.add("hidden");
+  document.getElementById("iaStatus").classList.add("hidden");
+  const ta = document.getElementById("iaTexto"); ta.classList.add("hidden"); ta.value = "";
+  ultimaAvaliacao = null;
 }
 
 document.getElementById("modelo").addEventListener("change", function () {
@@ -877,6 +1015,8 @@ document.querySelectorAll('input[name="estado"]').forEach(function (r) {
 document.getElementById("btnSalvar").addEventListener("click", salvarModeloAtual);
 document.getElementById("btnAvaliar").addEventListener("click", avaliar);
 document.getElementById("btnLimpar").addEventListener("click", limparLeituras);
+document.getElementById("btnCopiarIA").addEventListener("click", copiarParaIA);
+document.getElementById("btnCompartilharIA").addEventListener("click", compartilharIA);
 
 /* ---------- Início ---------- */
 (function init() {
