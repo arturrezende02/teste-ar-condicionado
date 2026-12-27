@@ -42,6 +42,20 @@
     border-radius: 12px; padding: 16px 14px; margin-bottom: 16px;
   }
 
+  /* Passos */
+  .steps { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .steps .st {
+    flex: 1; min-width: 70px; text-align: center; font-size: .72rem; font-weight: 700;
+    padding: 7px 4px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; color: var(--muted);
+  }
+  .steps .st.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .steps .st.done { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+  .steps .st .n { display: block; font-size: .95rem; }
+
+  .step-panel { display: none; }
+  .step-panel.active { display: block; }
+
   label { display: block; font-size: .82rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
   input, select {
     width: 100%; padding: 10px; font-size: 16px;
@@ -51,8 +65,6 @@
 
   .grid { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
   .grid .full { grid-column: 1 / -1; }
-  .grid3 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr 1fr; }
-  @media (max-width: 480px) { .grid3 { grid-template-columns: 1fr 1fr; } }
 
   .field-note { font-size: .74rem; color: var(--muted); font-weight: 400; margin-top: 3px; }
 
@@ -61,17 +73,39 @@
   .check { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: .9rem; color: var(--ink); font-weight: 400; }
   .check input { width: auto; margin-top: 2px; }
 
-  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  /* Foto da etiqueta (placeholder para IA futura) */
+  .foto-box { border: 2px dashed var(--line); border-radius: 10px; padding: 16px; text-align: center;
+              background: #fafcff; margin-bottom: 14px; }
+  .foto-box label { display: inline-block; cursor: pointer; color: var(--accent); font-weight: 700; margin: 0; }
+  .foto-box input[type=file] { display: none; }
+  .foto-box img { max-width: 100%; margin-top: 10px; border-radius: 8px; }
+  .foto-hint { font-size: .74rem; color: var(--muted); margin-top: 6px; }
+  .ia-soon { font-size: .72rem; background: var(--info-bg); color: var(--info-fg); border: 1px solid var(--info-bd);
+             border-radius: 6px; padding: 6px 8px; margin-top: 10px; display: inline-block; }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
   button {
     appearance: none; border: 1px solid var(--accent); background: var(--accent); color: #fff;
     padding: 11px 16px; font-size: .95rem; border-radius: 8px; cursor: pointer; font-weight: 600; flex: 1;
   }
   button.ghost { background: #fff; color: var(--accent); }
+  button.sec { background: #fff; color: var(--muted); border-color: var(--line); flex: 0 0 auto; }
   button:active { transform: translateY(1px); }
 
   .model-row { display: flex; gap: 8px; align-items: flex-end; }
   .model-row > div:first-child { flex: 1; }
   .model-row button { flex: 0 0 auto; }
+
+  /* Radios de estado do ar */
+  .estados { display: grid; gap: 8px; }
+  .estado {
+    display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; cursor: pointer;
+  }
+  .estado input { width: auto; margin-top: 3px; }
+  .estado.sel { border-color: var(--accent); background: #f1f8fc; }
+  .estado b { font-weight: 700; }
+  .estado span { display: block; font-size: .78rem; color: var(--muted); }
 
   /* Resultados */
   .final {
@@ -106,6 +140,12 @@
   .solucoes ul { margin: 4px 0 0; padding-left: 20px; }
   .solucoes li { margin-bottom: 3px; }
 
+  /* Veredito de gás */
+  .gas-verdito { border-radius: 12px; padding: 16px; border: 2px solid; margin-bottom: 8px; }
+  .gas-verdito .vtit { font-size: 1.15rem; font-weight: 700; display: block; margin-bottom: 6px; }
+  .gas-verdito ul { margin: 8px 0 0; padding-left: 20px; font-size: .9rem; }
+  .gas-num { font-size: 1.6rem; font-weight: 800; }
+
   .note { font-size: .78rem; color: var(--muted); margin-top: 10px; }
   details { margin-top: 10px; font-size: .85rem; }
   details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
@@ -117,7 +157,7 @@
 <body>
 <div class="wrap">
   <h1>Teste de ar-condicionado split</h1>
-  <p class="sub">Instalação e diagnóstico de campo · gases R32 / R410A / R22</p>
+  <p class="sub">Assistente de instalação e diagnóstico · R32 / R410A / R22</p>
 
   <div class="warning">
     <strong>⚠️ Segurança</strong>
@@ -129,168 +169,218 @@
     </ul>
   </div>
 
-  <!-- MODELO -->
-  <div class="card">
-    <h2>Aparelho</h2>
-    <div class="model-row">
-      <div>
-        <label for="modelo">Modelo</label>
-        <select id="modelo"></select>
-      </div>
-      <button type="button" class="ghost" id="btnSalvar">Salvar modelo</button>
-    </div>
-    <div id="novoModeloBox" class="hidden" style="margin-top:12px;">
-      <label for="novoNome">Nome do novo modelo</label>
-      <input type="text" id="novoNome" placeholder="Ex.: BAC09000IFM15">
-    </div>
-
-    <div class="grid" style="margin-top:14px;">
-      <div>
-        <label for="gas">Gás</label>
-        <select id="gas">
-          <option value="R32">R32</option>
-          <option value="R410A">R410A</option>
-          <option value="R22">R22</option>
-        </select>
-      </div>
-      <div>
-        <label for="btu">Capacidade (BTU/h)</label>
-        <input type="text" id="btu" inputmode="decimal">
-      </div>
-      <div>
-        <label for="tensao">Tensão (V)</label>
-        <input type="text" id="tensao" inputmode="decimal">
-      </div>
-      <div>
-        <label for="corrNom">Corrente nominal (A)</label>
-        <input type="text" id="corrNom" inputmode="decimal">
-      </div>
-      <div>
-        <label for="cargaFab">Carga de fábrica (g)</label>
-        <input type="text" id="cargaFab" inputmode="decimal">
-      </div>
-      <div>
-        <label for="compPad">Comprimento padrão (m)</label>
-        <input type="text" id="compPad" inputmode="decimal">
-      </div>
-      <div>
-        <label for="gramaMetro">Grama por metro extra</label>
-        <input type="text" id="gramaMetro" inputmode="decimal">
-      </div>
-      <div>
-        <label for="compMax">Comprimento máximo (m)</label>
-        <input type="text" id="compMax" inputmode="decimal">
-      </div>
-      <div>
-        <label for="desnMax">Desnível máximo (m)</label>
-        <input type="text" id="desnMax" inputmode="decimal">
-      </div>
-      <div></div>
-      <div>
-        <label for="pMin">Pressão de sucção mín. (psi)</label>
-        <input type="text" id="pMin" inputmode="decimal">
-      </div>
-      <div>
-        <label for="pMax">Pressão de sucção máx. (psi)</label>
-        <input type="text" id="pMax" inputmode="decimal">
-      </div>
-    </div>
+  <!-- Indicador de passos -->
+  <div class="steps">
+    <div class="st active" data-st="1"><span class="n">1</span>Etiqueta</div>
+    <div class="st" data-st="2"><span class="n">2</span>Instalação</div>
+    <div class="st" data-st="3"><span class="n">3</span>Gás</div>
+    <div class="st" data-st="4"><span class="n">4</span>Leituras</div>
   </div>
 
-  <!-- INSTALAÇÃO -->
-  <div class="card">
-    <h2>Instalação</h2>
-    <div class="grid">
-      <div>
-        <label for="compInst">Comprimento instalado (m)</label>
-        <input type="text" id="compInst" inputmode="decimal">
+  <!-- ===================== PASSO 1: ETIQUETA / APARELHO ===================== -->
+  <section class="step-panel active" data-panel="1">
+    <div class="card">
+      <h2>1 · Etiqueta do aparelho</h2>
+
+      <div class="foto-box">
+        <label for="foto">📷 Enviar foto da etiqueta</label>
+        <input type="file" id="foto" accept="image/*" capture="environment">
+        <div class="foto-hint">Tire ou escolha uma foto da etiqueta/placa do aparelho.</div>
+        <img id="fotoPreview" class="hidden" alt="prévia da etiqueta">
+        <div class="ia-soon">A leitura automática pela IA (Claude) será ligada depois. Por enquanto, confira e preencha os campos abaixo manualmente.</div>
       </div>
-      <div>
-        <label for="desnInst">Desnível instalado (m)</label>
-        <input type="text" id="desnInst" inputmode="decimal">
+
+      <div class="model-row">
+        <div>
+          <label for="modelo">Modelo</label>
+          <select id="modelo"></select>
+        </div>
+        <button type="button" class="ghost" id="btnSalvar">Salvar modelo</button>
+      </div>
+      <div id="novoModeloBox" class="hidden" style="margin-top:12px;">
+        <label for="novoNome">Nome do novo modelo</label>
+        <input type="text" id="novoNome" placeholder="Ex.: BAC09000IFM15">
+      </div>
+
+      <div class="grid" style="margin-top:14px;">
+        <div>
+          <label for="gas">Gás</label>
+          <select id="gas">
+            <option value="R32">R32</option>
+            <option value="R410A">R410A</option>
+            <option value="R22">R22</option>
+          </select>
+        </div>
+        <div>
+          <label for="btu">Capacidade (BTU/h)</label>
+          <input type="text" id="btu" inputmode="decimal">
+        </div>
+        <div>
+          <label for="tensao">Tensão (V)</label>
+          <input type="text" id="tensao" inputmode="decimal">
+        </div>
+        <div>
+          <label for="corrNom">Corrente nominal (A)</label>
+          <input type="text" id="corrNom" inputmode="decimal">
+        </div>
+        <div>
+          <label for="cargaFab">Carga de fábrica (g)</label>
+          <input type="text" id="cargaFab" inputmode="decimal">
+        </div>
+        <div>
+          <label for="compPad">Comprimento padrão (m)</label>
+          <input type="text" id="compPad" inputmode="decimal">
+        </div>
+        <div>
+          <label for="gramaMetro">Grama por metro extra</label>
+          <input type="text" id="gramaMetro" inputmode="decimal">
+        </div>
+        <div></div>
+        <div>
+          <label for="compMax">Comprimento máximo (m)</label>
+          <input type="text" id="compMax" inputmode="decimal">
+        </div>
+        <div>
+          <label for="desnMax">Desnível máximo (m)</label>
+          <input type="text" id="desnMax" inputmode="decimal">
+        </div>
+        <div>
+          <label for="pMin">Pressão de sucção mín. (psi)</label>
+          <input type="text" id="pMin" inputmode="decimal">
+        </div>
+        <div>
+          <label for="pMax">Pressão de sucção máx. (psi)</label>
+          <input type="text" id="pMax" inputmode="decimal">
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" data-goto="2">Continuar para instalação →</button>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- LEITURAS -->
-  <div class="card">
-    <h2>Leituras</h2>
-    <div class="grid">
-      <div class="full">
-        <label for="pLida">Pressão de sucção lida (psi)</label>
-        <input type="text" id="pLida" inputmode="decimal">
+  <!-- ===================== PASSO 2: INSTALAÇÃO ===================== -->
+  <section class="step-panel" data-panel="2">
+    <div class="card">
+      <h2>2 · Dados da instalação</h2>
+      <div class="grid">
+        <div>
+          <label for="compInst">Comprimento da tubulação (m)</label>
+          <input type="text" id="compInst" inputmode="decimal">
+        </div>
+        <div>
+          <label for="desnInst">Desnível (m)</label>
+          <input type="text" id="desnInst" inputmode="decimal">
+        </div>
       </div>
-      <div>
-        <label for="tTubo">Temp. tubo de sucção (°C)</label>
-        <input type="text" id="tTubo" inputmode="decimal">
+
+      <div style="margin-top:16px;">
+        <label>Estado do aparelho</label>
+        <div class="estados" id="estados">
+          <label class="estado"><input type="radio" name="estado" value="novo"><span><b>Novo, nunca usado</b><span>Já vem com a carga de fábrica na condensadora.</span></span></label>
+          <label class="estado"><input type="radio" name="estado" value="com_gas"><span><b>Já veio com gás</b><span>Usado, mas ainda carregado (não foi recolhido).</span></span></label>
+          <label class="estado"><input type="radio" name="estado" value="recolhido"><span><b>Antigo, gás recolhido</b><span>Foi feito o pump-down; precisa carregar do zero.</span></span></label>
+          <label class="estado"><input type="radio" name="estado" value="sem_gas"><span><b>Antigo, sem gás</b><span>Sistema aberto/vazio; precisa vácuo e carga completa.</span></span></label>
+        </div>
       </div>
-      <div>
-        <label for="tExterna">Temp. externa (°C)</label>
-        <input type="text" id="tExterna" inputmode="decimal">
+
+      <div class="btn-row">
+        <button type="button" class="sec" data-goto="1">← Voltar</button>
+        <button type="button" data-goto="3">Calcular gás →</button>
       </div>
-      <div>
-        <label for="tRetorno">Ar de retorno (°C)</label>
-        <input type="text" id="tRetorno" inputmode="decimal">
+    </div>
+  </section>
+
+  <!-- ===================== PASSO 3: VEREDITO DE GÁS ===================== -->
+  <section class="step-panel" data-panel="3">
+    <div class="card">
+      <h2>3 · Preciso colocar gás?</h2>
+      <div id="gasBox"></div>
+      <div class="btn-row">
+        <button type="button" class="sec" data-goto="2">← Voltar</button>
+        <button type="button" data-goto="4">Ir para as leituras →</button>
       </div>
-      <div>
-        <label for="tInsufla">Ar insuflado (°C)</label>
-        <input type="text" id="tInsufla" inputmode="decimal">
+    </div>
+  </section>
+
+  <!-- ===================== PASSO 4: LEITURAS E VEREDITO ===================== -->
+  <section class="step-panel" data-panel="4">
+    <div class="card">
+      <h2>4 · Leituras de funcionamento</h2>
+      <p class="field-note" style="margin-top:-6px;">Meça em modo frio, 16 °C, ventilação máxima, filtros limpos, após 15–20 min.</p>
+      <div class="grid">
+        <div class="full">
+          <label for="pLida">Pressão de sucção lida (psi)</label>
+          <input type="text" id="pLida" inputmode="decimal">
+        </div>
+        <div>
+          <label for="tTubo">Temp. tubo de sucção (°C)</label>
+          <input type="text" id="tTubo" inputmode="decimal">
+        </div>
+        <div>
+          <label for="tExterna">Temp. externa (°C)</label>
+          <input type="text" id="tExterna" inputmode="decimal">
+        </div>
+        <div>
+          <label for="tRetorno">Ar de retorno (°C)</label>
+          <input type="text" id="tRetorno" inputmode="decimal">
+        </div>
+        <div>
+          <label for="tInsufla">Ar insuflado (°C)</label>
+          <input type="text" id="tInsufla" inputmode="decimal">
+        </div>
+        <div class="full">
+          <label for="corrLida">Corrente lida (A)</label>
+          <input type="text" id="corrLida" inputmode="decimal">
+        </div>
       </div>
-      <div class="full">
-        <label for="corrLida">Corrente lida (A)</label>
-        <input type="text" id="corrLida" inputmode="decimal">
+
+      <fieldset style="margin-top:14px;">
+        <legend>Condições de medição</legend>
+        <label class="check"><input type="checkbox" id="chkFiltros"> Filtros limpos</label>
+        <label class="check"><input type="checkbox" id="chkFrio"> Modo frio (16 °C, ventilação máxima)</label>
+        <label class="check"><input type="checkbox" id="chkTempo"> Em regime há 15 minutos ou mais</label>
+      </fieldset>
+
+      <details>
+        <summary>Ajustar faixas de avaliação (editáveis)</summary>
+        <div class="ranges-grid">
+          <div><label>Superaq. OK mín (°C)</label><input type="text" id="shOkMin" inputmode="decimal" value="5"></div>
+          <div><label>Superaq. OK máx (°C)</label><input type="text" id="shOkMax" inputmode="decimal" value="8"></div>
+          <div><label>Superaq. aten. mín (°C)</label><input type="text" id="shWarnMin" inputmode="decimal" value="3"></div>
+          <div><label>Superaq. aten. máx (°C)</label><input type="text" id="shWarnMax" inputmode="decimal" value="11"></div>
+          <div><label>ΔT OK mín (°C)</label><input type="text" id="dtOkMin" inputmode="decimal" value="10"></div>
+          <div><label>ΔT OK máx (°C)</label><input type="text" id="dtOkMax" inputmode="decimal" value="14"></div>
+          <div><label>ΔT aten. mín (°C)</label><input type="text" id="dtWarnMin" inputmode="decimal" value="8"></div>
+          <div><label>ΔT aten. máx (°C)</label><input type="text" id="dtWarnMax" inputmode="decimal" value="16"></div>
+          <div><label>Corrente OK mín (%)</label><input type="text" id="ampOkMin" inputmode="decimal" value="60"></div>
+          <div><label>Corrente OK máx (%)</label><input type="text" id="ampOkMax" inputmode="decimal" value="100"></div>
+          <div><label>Corrente aten. máx (%)</label><input type="text" id="ampWarnMax" inputmode="decimal" value="110"></div>
+          <div><label>Pressão tolerância aten. (psi)</label><input type="text" id="pTol" inputmode="decimal" value="10"></div>
+        </div>
+      </details>
+
+      <div class="btn-row">
+        <button type="button" class="sec" data-goto="3">← Voltar</button>
+        <button type="button" id="btnAvaliar">Avaliar funcionamento</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button type="button" class="ghost" id="btnLimpar">Limpar leituras</button>
       </div>
     </div>
 
-    <fieldset style="margin-top:14px;">
-      <legend>Condições de medição</legend>
-      <label class="check"><input type="checkbox" id="chkFiltros"> Filtros limpos</label>
-      <label class="check"><input type="checkbox" id="chkFrio"> Modo frio (16 °C, ventilação máxima)</label>
-      <label class="check"><input type="checkbox" id="chkTempo"> Em regime há 15 minutos ou mais</label>
-    </fieldset>
-  </div>
-
-  <!-- FAIXAS EDITÁVEIS -->
-  <div class="card">
-    <h2>Faixas de avaliação (editáveis)</h2>
-    <p class="field-note" style="margin-top:-6px;">Referências de campo, não valores do fabricante.</p>
-    <details>
-      <summary>Ajustar faixas de superaquecimento, ΔT e corrente</summary>
-      <div class="ranges-grid">
-        <div><label>Superaq. OK mín (°C)</label><input type="text" id="shOkMin" inputmode="decimal" value="5"></div>
-        <div><label>Superaq. OK máx (°C)</label><input type="text" id="shOkMax" inputmode="decimal" value="8"></div>
-        <div><label>Superaq. aten. mín (°C)</label><input type="text" id="shWarnMin" inputmode="decimal" value="3"></div>
-        <div><label>Superaq. aten. máx (°C)</label><input type="text" id="shWarnMax" inputmode="decimal" value="11"></div>
-
-        <div><label>ΔT OK mín (°C)</label><input type="text" id="dtOkMin" inputmode="decimal" value="10"></div>
-        <div><label>ΔT OK máx (°C)</label><input type="text" id="dtOkMax" inputmode="decimal" value="14"></div>
-        <div><label>ΔT aten. mín (°C)</label><input type="text" id="dtWarnMin" inputmode="decimal" value="8"></div>
-        <div><label>ΔT aten. máx (°C)</label><input type="text" id="dtWarnMax" inputmode="decimal" value="16"></div>
-
-        <div><label>Corrente OK mín (%)</label><input type="text" id="ampOkMin" inputmode="decimal" value="60"></div>
-        <div><label>Corrente OK máx (%)</label><input type="text" id="ampOkMax" inputmode="decimal" value="100"></div>
-        <div><label>Corrente aten. máx (%)</label><input type="text" id="ampWarnMax" inputmode="decimal" value="110"></div>
-        <div><label>Pressão tolerância aten. (psi)</label><input type="text" id="pTol" inputmode="decimal" value="10"></div>
+    <div id="resultado" class="hidden">
+      <div id="finalBox" class="final"></div>
+      <div id="diagBox" class="diag hidden"></div>
+      <div id="solucoesBox" class="solucoes hidden"></div>
+      <div id="itensBox"></div>
+      <div class="note">
+        O resultado OK não confirma o peso exato do gás, o que só a recarga por balança garante.
+        Temperatura de saturação por interpolação linear da tabela do manual; pressão fora da tabela gera erro.
       </div>
-    </details>
-  </div>
-
-  <div class="btn-row">
-    <button type="button" id="btnAvaliar">Avaliar</button>
-    <button type="button" class="ghost" id="btnLimpar">Limpar leituras</button>
-  </div>
-
-  <!-- RESULTADO -->
-  <div id="resultado" class="hidden" style="margin-top:18px;">
-    <div id="finalBox" class="final"></div>
-    <div id="diagBox" class="diag hidden"></div>
-    <div id="solucoesBox" class="solucoes hidden"></div>
-    <div id="itensBox"></div>
-    <div class="note">
-      O resultado OK não confirma o peso exato do gás, o que só a recarga por balança garante.
-      Temperatura de saturação por interpolação linear da tabela do manual; pressão fora da tabela gera erro.
     </div>
-  </div>
+  </section>
 </div>
 
 <script>
@@ -304,14 +394,12 @@ const TABELA = {
   R22:   [20.9,28.3,36.8,46.5,57.5,70.0,84.1,99.8,117.3,136.7,158.2]
 };
 
-/* Faixas de pressão iniciais por gás */
 const PRESS_PADRAO = {
   R32:   {min:110, max:135},
   R410A: {min:110, max:140},
   R22:   {min:60,  max:75}
 };
 
-/* Modelo de referência */
 const MODELO_PADRAO = {
   nome: "BAC12000IFM15",
   gas: "R32", btu: 12000, tensao: 220, corrNom: 6.0,
@@ -339,6 +427,10 @@ function fmt(v, casas) {
   if (v === null || v === undefined || isNaN(v)) return "—";
   return Number(v.toFixed(casas == null ? 1 : casas)).toLocaleString("pt-BR");
 }
+function estadoSelecionado() {
+  const el = document.querySelector('input[name="estado"]:checked');
+  return el ? el.value : null;
+}
 
 /* Interpolação linear: pressão -> temperatura de saturação. Fora da tabela = null (erro). */
 function tempSaturacao(gas, pressao) {
@@ -363,15 +455,12 @@ function carregarModelos() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) modelos = JSON.parse(raw) || {};
   } catch (e) { modelos = {}; }
-  if (!modelos[MODELO_PADRAO.nome]) {
-    modelos[MODELO_PADRAO.nome] = Object.assign({}, MODELO_PADRAO);
-  }
+  if (!modelos[MODELO_PADRAO.nome]) modelos[MODELO_PADRAO.nome] = Object.assign({}, MODELO_PADRAO);
   return modelos;
 }
 function salvarModelos(modelos) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(modelos)); } catch (e) {}
 }
-
 function preencherSelectModelos(selecionar) {
   const modelos = carregarModelos();
   const sel = document.getElementById("modelo");
@@ -386,10 +475,8 @@ function preencherSelectModelos(selecionar) {
   sel.appendChild(oNovo);
   if (selecionar && modelos[selecionar]) sel.value = selecionar;
 }
-
 function aplicarModelo(nome) {
-  const modelos = carregarModelos();
-  const m = modelos[nome];
+  const m = carregarModelos()[nome];
   if (!m) return;
   document.getElementById("gas").value = m.gas;
   setVal("btu", m.btu); setVal("tensao", m.tensao); setVal("corrNom", m.corrNom);
@@ -398,14 +485,89 @@ function aplicarModelo(nome) {
   setVal("pMin", m.pMin); setVal("pMax", m.pMax);
 }
 
+/* ---------- Navegação por passos ---------- */
+function irPara(n) {
+  document.querySelectorAll(".step-panel").forEach(function (p) {
+    p.classList.toggle("active", p.getAttribute("data-panel") === String(n));
+  });
+  document.querySelectorAll(".steps .st").forEach(function (s) {
+    const sn = Number(s.getAttribute("data-st"));
+    s.classList.toggle("active", sn === n);
+    s.classList.toggle("done", sn < n);
+  });
+  if (n === 3) calcularGas();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- Passo 3: veredito de gás (por estado do aparelho) ---------- */
+function calcularGas() {
+  const box = document.getElementById("gasBox");
+  const compInst = num("compInst");
+  const compPad = num("compPad");
+  const gramaMetro = num("gramaMetro");
+  const cargaFab = num("cargaFab");
+  const compMax = num("compMax");
+  const estado = estadoSelecionado();
+
+  if (isNaN(compInst) || estado === null) {
+    box.className = "gas-verdito b-info";
+    box.innerHTML = '<span class="vtit">Faltam dados</span>Volte ao passo 2 e informe o comprimento da tubulação e o estado do aparelho.';
+    return;
+  }
+
+  const extra = Math.max(0, compInst - (isNaN(compPad) ? 0 : compPad)) * (isNaN(gramaMetro) ? 0 : gramaMetro);
+  const total = (isNaN(cargaFab) ? 0 : cargaFab) + extra;
+  const acimaPadrao = !isNaN(compPad) && compInst > compPad;
+  const excede = !isNaN(compMax) && compInst > compMax;
+
+  let cls, titulo, corpo = "", extras = [];
+
+  if (estado === "novo" || estado === "com_gas") {
+    // Já tem a carga de fábrica no sistema: só acrescentar o extra por metro, se houver.
+    if (acimaPadrao && extra > 0) {
+      cls = "b-warn";
+      titulo = "Adicionar gás";
+      corpo = 'Tubulação de ' + fmt(compInst,1) + ' m (padrão ' + fmt(compPad,0) + ' m). ' +
+              'O aparelho já tem a carga de fábrica; complete apenas o extra:';
+      extras.push('Gás adicional: <span class="gas-num">' + fmt(extra,0) + ' g</span> de ' + document.getElementById("gas").value);
+      extras.push('Carga total de referência no sistema: ' + fmt(total,0) + ' g');
+    } else {
+      cls = "b-ok";
+      titulo = "Não precisa adicionar gás";
+      corpo = 'Tubulação de ' + fmt(compInst,1) + ' m, dentro do comprimento padrão (' + fmt(compPad,0) + ' m). ' +
+              'A carga de fábrica cobre a instalação.';
+    }
+  } else {
+    // recolhido ou sem gás: carregar do zero (carga total), após vácuo.
+    cls = "b-bad";
+    titulo = "Carregar o sistema do zero";
+    corpo = (estado === "recolhido"
+        ? 'Gás recolhido (pump-down): o sistema está vazio e precisa receber a carga completa.'
+        : 'Sistema sem gás/aberto: faça vácuo (< 500 mícrons) e carregue a carga completa.');
+    extras.push('Carga total a colocar: <span class="gas-num">' + fmt(total,0) + ' g</span> de ' + document.getElementById("gas").value);
+    extras.push('= carga de fábrica ' + fmt(cargaFab,0) + ' g' + (extra > 0 ? ' + ' + fmt(extra,0) + ' g pelo comprimento extra' : ' (tubo dentro do padrão)'));
+    if (estado === "sem_gas") extras.push('Antes de carregar: teste de estanqueidade com nitrogênio e vácuo.');
+  }
+
+  if (excede) {
+    extras.push('⚠️ Comprimento acima do máximo do modelo (' + fmt(compMax,0) + ' m). Reveja a instalação; o cálculo de gás pode não ser suficiente.');
+  }
+
+  let html = '<span class="vtit">' + titulo + '</span>' + corpo;
+  if (extras.length) {
+    html += '<ul>';
+    extras.forEach(function (e) { html += '<li>' + e + '</li>'; });
+    html += '</ul>';
+  }
+  box.className = "gas-verdito " + cls;
+  box.innerHTML = html;
+}
+
 /* ---------- Classificação ---------- */
-// retorna {status:"ok"|"warn"|"bad", posicao:"baixa"|"alta"|"dentro"} para pressão
 function classificarPressao(p, pmin, pmax, tol) {
   if (isNaN(p)) return {status:"info", pos:"?"};
   if (p >= pmin && p <= pmax) return {status:"ok", pos:"dentro"};
-  if (p < pmin) {
-    return {status: (pmin - p <= tol) ? "warn" : "bad", pos:"baixa"};
-  }
+  if (p < pmin) return {status: (pmin - p <= tol) ? "warn" : "bad", pos:"baixa"};
   return {status: (p - pmax <= tol) ? "warn" : "bad", pos:"alta"};
 }
 function classificarFaixa(v, okMin, okMax, warnMin, warnMax) {
@@ -426,22 +588,15 @@ function classificarCorrente(pct, okMin, okMax, warnMax) {
 const TAG = { ok:"OK", warn:"Atenção", bad:"Não OK", info:"—" };
 const CLS = { ok:"b-ok", warn:"b-warn", bad:"b-bad", info:"b-info" };
 
-/* ---------- Avaliar ---------- */
+/* ---------- Avaliar funcionamento ---------- */
 function avaliar() {
   const gas = document.getElementById("gas").value;
-  const pLida = num("pLida");
-  const tTubo = num("tTubo");
-  const tRet = num("tRetorno");
-  const tIns = num("tInsufla");
-  const corrLida = num("corrLida");
-  const corrNom = num("corrNom");
-  const compInst = num("compInst");
-  const desnInst = num("desnInst");
-
+  const pLida = num("pLida"), tTubo = num("tTubo"), tRet = num("tRetorno"), tIns = num("tInsufla");
+  const corrLida = num("corrLida"), corrNom = num("corrNom");
+  const compInst = num("compInst"), desnInst = num("desnInst");
   const pMin = num("pMin"), pMax = num("pMax");
   const compMax = num("compMax"), desnMax = num("desnMax");
   const compPad = num("compPad"), gramaMetro = num("gramaMetro"), cargaFab = num("cargaFab");
-
   const shOkMin = num("shOkMin"), shOkMax = num("shOkMax"), shWarnMin = num("shWarnMin"), shWarnMax = num("shWarnMax");
   const dtOkMin = num("dtOkMin"), dtOkMax = num("dtOkMax"), dtWarnMin = num("dtWarnMin"), dtWarnMax = num("dtWarnMax");
   const ampOkMin = num("ampOkMin"), ampOkMax = num("ampOkMax"), ampWarnMax = num("ampWarnMax");
@@ -454,7 +609,6 @@ function avaliar() {
   const itens = [];
   let temBad = false, temWarn = false, incompleto = false;
 
-  /* ---- Temp. saturação e superaquecimento ---- */
   let tSat = null, superaq = NaN, erroPressao = false;
   if (!isNaN(pLida)) {
     tSat = tempSaturacao(gas, pLida);
@@ -462,7 +616,7 @@ function avaliar() {
     else if (!isNaN(tTubo)) superaq = tTubo - tSat;
   }
 
-  /* ---- Pressão ---- */
+  /* Pressão */
   let pCls = {status:"info", pos:"?"};
   if (isNaN(pLida)) {
     incompleto = true;
@@ -472,73 +626,68 @@ function avaliar() {
     itens.push({ nome:"Pressão de sucção", val:fmt(pLida,0)+" psi — fora da tabela ("+gas+")", status:"bad", err:true, key:"pressao", pos:"erro" });
   } else {
     pCls = classificarPressao(pLida, pMin, pMax, pTol);
-    if (pCls.status === "bad") temBad = true;
-    else if (pCls.status === "warn") temWarn = true;
+    if (pCls.status === "bad") temBad = true; else if (pCls.status === "warn") temWarn = true;
     itens.push({ nome:"Pressão de sucção", val:fmt(pLida,0)+" psi (faixa "+fmt(pMin,0)+"–"+fmt(pMax,0)+")", status:pCls.status, key:"pressao", pos:pCls.pos });
   }
 
-  /* ---- Superaquecimento ---- */
-  let shStatus = "info";
+  /* Superaquecimento */
   if (isNaN(pLida) || isNaN(tTubo)) {
     incompleto = true;
     itens.push({ nome:"Superaquecimento", val:"falta leitura", status:"info" });
   } else if (erroPressao) {
     itens.push({ nome:"Superaquecimento", val:"indisponível (pressão fora da tabela)", status:"info" });
   } else {
-    shStatus = classificarFaixa(superaq, shOkMin, shOkMax, shWarnMin, shWarnMax);
+    const shStatus = classificarFaixa(superaq, shOkMin, shOkMax, shWarnMin, shWarnMax);
     if (shStatus === "bad") temBad = true; else if (shStatus === "warn") temWarn = true;
     itens.push({ nome:"Superaquecimento", val:fmt(superaq,1)+" °C (sat. "+fmt(tSat,1)+" °C)", status:shStatus, key:"superaq", pos:(superaq < shOkMin ? "baixo" : (superaq > shOkMax ? "alto" : "ok")) });
   }
 
-  /* ---- ΔT ar ---- */
-  let dtStatus = "info", dt = NaN;
+  /* ΔT */
+  let dt = NaN;
   if (isNaN(tRet) || isNaN(tIns)) {
     incompleto = true;
     itens.push({ nome:"ΔT do ar (retorno − insuflado)", val:"falta leitura", status:"info" });
   } else {
     dt = tRet - tIns;
-    dtStatus = classificarFaixa(dt, dtOkMin, dtOkMax, dtWarnMin, dtWarnMax);
+    const dtStatus = classificarFaixa(dt, dtOkMin, dtOkMax, dtWarnMin, dtWarnMax);
     if (dtStatus === "bad") temBad = true; else if (dtStatus === "warn") temWarn = true;
     itens.push({ nome:"ΔT do ar (retorno − insuflado)", val:fmt(dt,1)+" °C", status:dtStatus, key:"dt", pos:(dt < dtOkMin ? "baixo" : (dt > dtOkMax ? "alto" : "ok")) });
   }
 
-  /* ---- Corrente ---- */
-  let ampStatus = "info", pct = NaN;
+  /* Corrente */
+  let pct = NaN;
   if (isNaN(corrLida) || isNaN(corrNom) || corrNom === 0) {
     incompleto = true;
     itens.push({ nome:"Corrente", val:"falta leitura", status:"info" });
   } else {
     pct = corrLida / corrNom * 100;
-    ampStatus = classificarCorrente(pct, ampOkMin, ampOkMax, ampWarnMax);
+    const ampStatus = classificarCorrente(pct, ampOkMin, ampOkMax, ampWarnMax);
     if (ampStatus === "bad") temBad = true; else if (ampStatus === "warn") temWarn = true;
     itens.push({ nome:"Corrente", val:fmt(corrLida,1)+" A ("+fmt(pct,0)+"% da nominal)", status:ampStatus, key:"corrente", pos:(pct < ampOkMin ? "baixo" : (pct > ampOkMax ? "alto" : "ok")) });
   }
 
-  /* ---- Comprimento e desnível ---- */
-  let cdStatus = "info";
+  /* Comprimento e desnível */
   if (isNaN(compInst) || isNaN(desnInst)) {
     incompleto = true;
     itens.push({ nome:"Comprimento e desnível", val:"falta leitura", status:"info" });
   } else {
-    let cdPos = "ok";
+    let cdStatus = "ok", cdPos = "ok";
     if ((!isNaN(compMax) && compInst > compMax) || (!isNaN(desnMax) && desnInst > desnMax)) {
       cdStatus = "bad"; temBad = true; cdPos = "excede";
     } else if (compInst <= 2) {
       cdStatus = "warn"; temWarn = true; cdPos = "curto";
-    } else {
-      cdStatus = "ok";
     }
     itens.push({ nome:"Comprimento e desnível", val:fmt(compInst,1)+" m / "+fmt(desnInst,1)+" m (máx "+fmt(compMax,0)+" / "+fmt(desnMax,0)+")", status:cdStatus, key:"compdesn", pos:cdPos });
   }
 
-  /* ---- Gás (informativo) ---- */
+  /* Gás (informativo) */
   if (!isNaN(compInst) && !isNaN(compPad) && !isNaN(gramaMetro)) {
     const extra = Math.max(0, compInst - compPad) * gramaMetro;
     const total = (!isNaN(cargaFab) ? cargaFab : 0) + extra;
     itens.push({ nome:"Gás adicional / carga total", val:fmt(extra,0)+" g adicional · total "+fmt(total,0)+" g", status:"info" });
   }
 
-  /* ---- Preparo ---- */
+  /* Preparo */
   if (!chk) {
     incompleto = true;
     itens.push({ nome:"Condições de medição", val:"marque filtros, modo frio e tempo", status:"info" });
@@ -546,139 +695,99 @@ function avaliar() {
     itens.push({ nome:"Condições de medição", val:"confirmadas", status:"ok" });
   }
 
-  /* ---- Resultado final (ordem de prioridade) ---- */
-  let finalKey, finalTxt, finalSub = "";
-  if (incompleto) {
-    finalKey = "info"; finalTxt = "INCONCLUSIVO";
-    finalSub = "Falta leitura ou alguma condição de preparo não foi marcada.";
-  } else if (temBad) {
-    finalKey = "bad"; finalTxt = "NÃO OK";
-    finalSub = "Pelo menos um item está fora do aceitável.";
-  } else if (temWarn) {
-    finalKey = "warn"; finalTxt = "OK COM RESSALVAS";
-    finalSub = "Pelo menos um item está em atenção.";
-  } else {
-    finalKey = "ok"; finalTxt = "OK";
-    finalSub = "Todos os itens dentro do esperado.";
-  }
+  /* Resultado final */
+  let finalKey, finalTxt, finalSub;
+  if (incompleto) { finalKey = "info"; finalTxt = "INCONCLUSIVO"; finalSub = "Falta leitura ou alguma condição de preparo não foi marcada."; }
+  else if (temBad) { finalKey = "bad"; finalTxt = "NÃO OK"; finalSub = "Pelo menos um item está fora do aceitável."; }
+  else if (temWarn) { finalKey = "warn"; finalTxt = "OK COM RESSALVAS"; finalSub = "Pelo menos um item está em atenção."; }
+  else { finalKey = "ok"; finalTxt = "OK"; finalSub = "Todos os itens dentro do esperado."; }
 
-  /* ---- Diagnóstico provável ---- */
-  // alta/baixa = fora da faixa do modelo; superaq alto >8, baixo <5 (limites fixos do manual)
+  /* Diagnóstico provável */
   let diag = "";
   if (!erroPressao && !isNaN(pLida) && !isNaN(superaq) && pCls.pos !== "dentro" && pCls.pos !== "?") {
-    const pBaixa = pCls.pos === "baixa";
-    const pAlta = pCls.pos === "alta";
-    const shAlto = superaq > 8;
-    const shBaixo = superaq < 5;
+    const pBaixa = pCls.pos === "baixa", pAlta = pCls.pos === "alta";
+    const shAlto = superaq > 8, shBaixo = superaq < 5;
     if (pBaixa && shAlto) diag = "Possível falta de gás, vazamento ou restrição.";
     else if (pBaixa && shBaixo) diag = "Pouco fluxo de ar: filtro, serpentina ou ventilador.";
     else if (pAlta && shBaixo) diag = "Possível excesso de gás.";
     else if (pAlta && shAlto) diag = "Carga térmica alta ou modo de teste não ativado.";
   }
 
-  /* ---- Possíveis soluções (só quando NÃO OK ou com ressalvas) ---- */
   const solucoes = montarSolucoes(finalKey, itens);
-
   renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes);
 }
 
-/* Monta lista de ações sugeridas a partir dos itens com problema.
-   Só gera sugestões quando o resultado é NÃO OK ("bad") ou OK COM RESSALVAS ("warn"). */
+/* ---------- Possíveis soluções ---------- */
 function montarSolucoes(finalKey, itens) {
   if (finalKey !== "bad" && finalKey !== "warn") return [];
   const probs = itens.filter(function (it) { return it.status === "bad" || it.status === "warn"; });
   const grupos = [];
-
   probs.forEach(function (it) {
     let titulo = null, acoes = null;
-
     if (it.key === "pressao" && it.pos === "erro") {
       titulo = "Pressão fora da tabela — revise a leitura";
-      acoes = [
-        "Confirme se o gás selecionado é o mesmo da etiqueta do aparelho.",
-        "Verifique se o manifold é próprio para o gás e se está bem conectado na válvula de serviço do tubo grosso.",
-        "Releia a pressão com o compressor estabilizado (15–20 min em modo frio)."
-      ];
+      acoes = ["Confirme se o gás selecionado é o mesmo da etiqueta do aparelho.",
+               "Verifique se o manifold é próprio para o gás e está bem conectado na válvula de serviço do tubo grosso.",
+               "Releia a pressão com o compressor estabilizado (15–20 min em modo frio)."];
     } else if (it.key === "pressao" && it.pos === "baixa") {
       titulo = "Pressão de sucção baixa";
-      acoes = [
-        "Procure vazamento nas porcas flange e conexões (espuma / detector).",
-        "Confirme a carga de gás pela balança — pode estar faltando gás.",
-        "Cheque restrição na linha de líquido (filtro secador ou capilar entupido) e a abertura total das válvulas da condensadora.",
-        "Garanta bom fluxo de ar: filtros limpos e serpentina da evaporadora desobstruída."
-      ];
+      acoes = ["Procure vazamento nas porcas flange e conexões (espuma / detector).",
+               "Confirme a carga de gás pela balança — pode estar faltando gás.",
+               "Cheque restrição na linha de líquido (filtro secador ou capilar) e a abertura total das válvulas da condensadora.",
+               "Garanta bom fluxo de ar: filtros limpos e serpentina da evaporadora desobstruída."];
     } else if (it.key === "pressao" && it.pos === "alta") {
       titulo = "Pressão de sucção alta";
-      acoes = [
-        "Verifique excesso de gás — recupere e recarregue pela balança conforme a carga de fábrica + adicional.",
-        "Confirme se o modo de teste (refrigeração forçada) está ativado em aparelho inverter.",
-        "Cheque a ventilação da condensadora: serpentina suja, ventilador fraco ou ambiente muito quente.",
-        "Reduza a carga térmica do ambiente (portas/janelas, sol direto)."
-      ];
+      acoes = ["Verifique excesso de gás — recupere e recarregue pela balança.",
+               "Confirme se o modo de teste (refrigeração forçada) está ativado em aparelho inverter.",
+               "Cheque a ventilação da condensadora: serpentina suja, ventilador fraco ou ambiente muito quente.",
+               "Reduza a carga térmica do ambiente (portas/janelas, sol direto)."];
     } else if (it.key === "superaq" && it.pos === "alto") {
       titulo = "Superaquecimento alto";
-      acoes = [
-        "Indício de pouco gás: verifique vazamento e confira a carga pela balança.",
-        "Cheque restrição na linha (filtro secador, capilar/válvula de expansão).",
-        "Confirme que as válvulas de serviço estão totalmente abertas."
-      ];
+      acoes = ["Indício de pouco gás: verifique vazamento e confira a carga pela balança.",
+               "Cheque restrição na linha (filtro secador, capilar/válvula de expansão).",
+               "Confirme que as válvulas de serviço estão totalmente abertas."];
     } else if (it.key === "superaq" && it.pos === "baixo") {
       titulo = "Superaquecimento baixo";
-      acoes = [
-        "Indício de excesso de gás: recupere e recarregue pela balança.",
-        "Risco de líquido voltando ao compressor — não deixe operar muito tempo assim.",
-        "Confirme a leitura de temperatura do tubo (sensor isolado do ar ambiente)."
-      ];
+      acoes = ["Indício de excesso de gás: recupere e recarregue pela balança.",
+               "Risco de líquido voltando ao compressor — não deixe operar muito tempo assim.",
+               "Confirme a leitura de temperatura do tubo (sensor isolado do ar ambiente)."];
     } else if (it.key === "dt" && it.pos === "baixo") {
       titulo = "ΔT do ar baixo (resfria pouco)";
-      acoes = [
-        "Verifique fluxo de ar: filtros, serpentina da evaporadora e velocidade do ventilador.",
-        "Confirme a carga de gás e se não há vazamento.",
-        "Garanta que a medição foi em modo frio, 16 °C e ventilação máxima."
-      ];
+      acoes = ["Verifique fluxo de ar: filtros, serpentina da evaporadora e velocidade do ventilador.",
+               "Confirme a carga de gás e se não há vazamento.",
+               "Garanta que a medição foi em modo frio, 16 °C e ventilação máxima."];
     } else if (it.key === "dt" && it.pos === "alto") {
       titulo = "ΔT do ar alto";
-      acoes = [
-        "Cheque se o fluxo de ar não está restrito (filtro ou duto parcialmente obstruído).",
-        "Confirme a velocidade do ventilador da evaporadora.",
-        "Reveja o ponto de medição do ar de retorno e insuflado."
-      ];
+      acoes = ["Cheque se o fluxo de ar não está restrito (filtro ou duto parcialmente obstruído).",
+               "Confirme a velocidade do ventilador da evaporadora.",
+               "Reveja o ponto de medição do ar de retorno e insuflado."];
     } else if (it.key === "corrente" && it.pos === "alto") {
       titulo = "Corrente acima do normal";
-      acoes = [
-        "Verifique excesso de gás e pressão de alta elevada.",
-        "Cheque a ventilação da condensadora (serpentina suja / ventilador).",
-        "Confirme a tensão de alimentação e o aperto das conexões elétricas.",
-        "Meça com o compressor estabilizado; corrente de partida é sempre maior."
-      ];
+      acoes = ["Verifique excesso de gás e pressão de alta elevada.",
+               "Cheque a ventilação da condensadora (serpentina suja / ventilador).",
+               "Confirme a tensão de alimentação e o aperto das conexões elétricas.",
+               "Meça com o compressor estabilizado; corrente de partida é sempre maior."];
     } else if (it.key === "corrente" && it.pos === "baixo") {
       titulo = "Corrente abaixo do normal";
-      acoes = [
-        "Pode indicar pouco gás ou compressor sem carga — confira pressão e carga de gás.",
-        "Em inverter, a corrente baixa pode ser só modulação; use o modo de teste.",
-        "Confirme a corrente nominal cadastrada para o modelo."
-      ];
+      acoes = ["Pode indicar pouco gás ou compressor sem carga — confira pressão e carga de gás.",
+               "Em inverter, a corrente baixa pode ser só modulação; use o modo de teste.",
+               "Confirme a corrente nominal cadastrada para o modelo."];
     } else if (it.key === "compdesn" && it.pos === "excede") {
       titulo = "Comprimento ou desnível acima do máximo";
-      acoes = [
-        "Encurte a tubulação ou reposicione as unidades dentro dos limites do manual.",
-        "Se o comprimento for inevitável, confirme o acréscimo de gás (g por metro) e revise a capacidade.",
-        "Respeite o desnível máximo e faça o sifão se a evaporadora ficar acima da condensadora."
-      ];
+      acoes = ["Encurte a tubulação ou reposicione as unidades dentro dos limites do manual.",
+               "Se o comprimento for inevitável, confirme o acréscimo de gás (g por metro) e revise a capacidade.",
+               "Respeite o desnível máximo e faça o sifão se a evaporadora ficar acima da condensadora."];
     } else if (it.key === "compdesn" && it.pos === "curto") {
       titulo = "Tubulação muito curta";
-      acoes = [
-        "Comprimento de 2 m ou menos dificulta a troca de calor; se possível, use o mínimo recomendado (acima de 2 m).",
-        "Evite curvas muito apertadas e amassados no tubo."
-      ];
+      acoes = ["Comprimento de 2 m ou menos dificulta a troca de calor; se possível, use o mínimo recomendado (acima de 2 m).",
+               "Evite curvas muito apertadas e amassados no tubo."];
     }
-
     if (titulo && acoes) grupos.push({ titulo: titulo, acoes: acoes });
   });
-
   return grupos;
 }
 
+/* ---------- Render ---------- */
 function renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes) {
   const box = document.getElementById("resultado");
   box.classList.remove("hidden");
@@ -688,12 +797,8 @@ function renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes) {
   fb.innerHTML = '<span class="big">' + finalTxt + '</span><span class="small">' + finalSub + '</span>';
 
   const db = document.getElementById("diagBox");
-  if (diag) {
-    db.classList.remove("hidden");
-    db.innerHTML = "<strong>Diagnóstico provável</strong>" + diag;
-  } else {
-    db.classList.add("hidden");
-  }
+  if (diag) { db.classList.remove("hidden"); db.innerHTML = "<strong>Diagnóstico provável</strong>" + diag; }
+  else { db.classList.add("hidden"); }
 
   const sb = document.getElementById("solucoesBox");
   if (solucoes && solucoes.length) {
@@ -703,11 +808,8 @@ function renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes) {
       g.acoes.forEach(function (a) { html += '<li>' + a + '</li>'; });
       html += '</ul></div>';
     });
-    sb.innerHTML = html;
-    sb.classList.remove("hidden");
-  } else {
-    sb.classList.add("hidden");
-  }
+    sb.innerHTML = html; sb.classList.remove("hidden");
+  } else { sb.classList.add("hidden"); }
 
   const ib = document.getElementById("itensBox");
   ib.innerHTML = "";
@@ -730,51 +832,48 @@ function salvarModeloAtual() {
   if (sel.value === NOVO) {
     nome = (document.getElementById("novoNome").value || "").trim();
     if (!nome) { alert("Digite o nome do novo modelo."); return; }
-  } else {
-    nome = sel.value;
-  }
+  } else { nome = sel.value; }
   const modelos = carregarModelos();
   modelos[nome] = {
-    nome: nome,
-    gas: document.getElementById("gas").value,
+    nome: nome, gas: document.getElementById("gas").value,
     btu: num("btu"), tensao: num("tensao"), corrNom: num("corrNom"),
     cargaFab: num("cargaFab"), compPad: num("compPad"), gramaMetro: num("gramaMetro"),
-    compMax: num("compMax"), desnMax: num("desnMax"),
-    pMin: num("pMin"), pMax: num("pMax")
+    compMax: num("compMax"), desnMax: num("desnMax"), pMin: num("pMin"), pMax: num("pMax")
   };
   salvarModelos(modelos);
   preencherSelectModelos(nome);
   document.getElementById("novoModeloBox").classList.add("hidden");
   alert("Modelo \"" + nome + "\" salvo neste navegador.");
 }
-
 function limparLeituras() {
-  ["compInst","desnInst","pLida","tTubo","tExterna","tRetorno","tInsufla","corrLida"].forEach(function(id){ setVal(id,""); });
+  ["pLida","tTubo","tExterna","tRetorno","tInsufla","corrLida"].forEach(function(id){ setVal(id,""); });
   ["chkFiltros","chkFrio","chkTempo"].forEach(function(id){ document.getElementById(id).checked = false; });
   document.getElementById("resultado").classList.add("hidden");
 }
 
 document.getElementById("modelo").addEventListener("change", function () {
   const box = document.getElementById("novoModeloBox");
-  if (this.value === NOVO) {
-    box.classList.remove("hidden");
-    // mantém campos atuais para editar como base do novo modelo
-  } else {
-    box.classList.add("hidden");
-    aplicarModelo(this.value);
-    // ajusta faixa de pressão padrão pelo gás, se desejado
-  }
+  if (this.value === NOVO) { box.classList.remove("hidden"); }
+  else { box.classList.add("hidden"); aplicarModelo(this.value); }
 });
-
 document.getElementById("gas").addEventListener("change", function () {
-  // ao trocar o gás, se os campos de pressão estiverem vazios, sugere padrão
   const p = PRESS_PADRAO[this.value];
-  if (p) {
-    if (isNaN(num("pMin"))) setVal("pMin", p.min);
-    if (isNaN(num("pMax"))) setVal("pMax", p.max);
-  }
+  if (p) { if (isNaN(num("pMin"))) setVal("pMin", p.min); if (isNaN(num("pMax"))) setVal("pMax", p.max); }
 });
-
+document.getElementById("foto").addEventListener("change", function () {
+  const f = this.files && this.files[0];
+  const img = document.getElementById("fotoPreview");
+  if (f) { img.src = URL.createObjectURL(f); img.classList.remove("hidden"); }
+});
+document.querySelectorAll("[data-goto]").forEach(function (b) {
+  b.addEventListener("click", function () { irPara(Number(this.getAttribute("data-goto"))); });
+});
+document.querySelectorAll('input[name="estado"]').forEach(function (r) {
+  r.addEventListener("change", function () {
+    document.querySelectorAll(".estado").forEach(function (e) { e.classList.remove("sel"); });
+    this.closest(".estado").classList.add("sel");
+  });
+});
 document.getElementById("btnSalvar").addEventListener("click", salvarModeloAtual);
 document.getElementById("btnAvaliar").addEventListener("click", avaliar);
 document.getElementById("btnLimpar").addEventListener("click", limparLeituras);
