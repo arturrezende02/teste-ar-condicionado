@@ -217,8 +217,10 @@
           <label for="modelo">Modelo</label>
           <select id="modelo"></select>
         </div>
-        <button type="button" class="ghost" id="btnSalvar">Salvar modelo</button>
+        <button type="button" class="ghost" id="btnSalvar">💾 Salvar modelo</button>
+        <button type="button" class="sec" id="btnExcluir" title="Excluir modelo salvo">🗑️</button>
       </div>
+      <p class="field-note" style="margin-top:6px;">Preencha os dados e clique em "Salvar modelo" para guardá-lo neste navegador e reutilizá-lo depois já preenchido.</p>
       <div id="novoModeloBox" class="hidden" style="margin-top:12px;">
         <label for="novoNome">Nome do novo modelo</label>
         <input type="text" id="novoNome" placeholder="Ex.: BAC09000IFM15">
@@ -1294,12 +1296,19 @@ fotosHtml +
 /* ---------- Eventos ---------- */
 function salvarModeloAtual() {
   const sel = document.getElementById("modelo");
-  let nome;
-  if (sel.value === NOVO) {
-    nome = (document.getElementById("novoNome").value || "").trim();
-    if (!nome) { alert("Digite o nome do novo modelo."); return; }
-  } else { nome = sel.value; }
+  // Nome proposto: o do campo "novo modelo" se estiver nessa opção, senão o modelo atual.
+  let sugestao = "";
+  if (sel.value === NOVO) sugestao = (document.getElementById("novoNome").value || "").trim();
+  else sugestao = sel.value;
+
+  let nome = prompt("Salvar modelo com o nome:", sugestao || "");
+  if (nome === null) return;        // cancelou
+  nome = nome.trim();
+  if (!nome) { alert("Informe um nome para o modelo."); return; }
+
   const modelos = carregarModelos();
+  if (modelos[nome] && !confirm("Já existe um modelo \"" + nome + "\". Deseja sobrescrever os dados dele?")) return;
+
   modelos[nome] = {
     nome: nome, gas: document.getElementById("gas").value,
     btu: num("btu"), tensao: num("tensao"), corrNom: num("corrNom"),
@@ -1307,9 +1316,26 @@ function salvarModeloAtual() {
     compMax: num("compMax"), desnMax: num("desnMax"), pMin: num("pMin"), pMax: num("pMax")
   };
   salvarModelos(modelos);
-  preencherSelectModelos(nome);
+  preencherSelectModelos(nome);           // já deixa o modelo salvo selecionado
+  aplicarModelo(nome);                    // garante os campos preenchidos com o que foi salvo
   document.getElementById("novoModeloBox").classList.add("hidden");
-  alert("Modelo \"" + nome + "\" salvo neste navegador.");
+  alert("Modelo \"" + nome + "\" salvo. Ele ficará na lista para uso posterior.");
+}
+
+function excluirModelo() {
+  const sel = document.getElementById("modelo");
+  const nome = sel.value;
+  if (nome === NOVO) { alert("Selecione um modelo salvo para excluir."); return; }
+  if (nome === MODELO_PADRAO.nome) { alert("O modelo de referência (" + MODELO_PADRAO.nome + ") não pode ser excluído."); return; }
+  if (!confirm("Excluir o modelo \"" + nome + "\"? Esta ação não pode ser desfeita.")) return;
+
+  const modelos = carregarModelos();
+  delete modelos[nome];
+  salvarModelos(modelos);
+  preencherSelectModelos(MODELO_PADRAO.nome);
+  aplicarModelo(MODELO_PADRAO.nome);
+  document.getElementById("novoModeloBox").classList.add("hidden");
+  alert("Modelo \"" + nome + "\" excluído.");
 }
 function limparLeituras() {
   ["pLida","tTubo","tExterna","tRetorno","tInsufla","corrLida"].forEach(function(id){ setVal(id,""); });
@@ -1344,6 +1370,7 @@ document.querySelectorAll('input[name="estado"]').forEach(function (r) {
   });
 });
 document.getElementById("btnSalvar").addEventListener("click", salvarModeloAtual);
+document.getElementById("btnExcluir").addEventListener("click", excluirModelo);
 document.getElementById("btnAvaliar").addEventListener("click", avaliar);
 document.getElementById("btnLimpar").addEventListener("click", limparLeituras);
 document.getElementById("btnCopiarIA").addEventListener("click", copiarParaIA);
