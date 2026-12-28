@@ -165,6 +165,15 @@
               font-family: ui-monospace, "Cascadia Code", Consolas, monospace; line-height: 1.45;
               border: 1px solid var(--line); border-radius: 8px; background: #fbfdff; color: var(--ink);
               white-space: pre; overflow: auto; resize: vertical; }
+  textarea.obs-area { width: 100%; min-height: 80px; padding: 10px; font-size: 16px; line-height: 1.4;
+              border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+              resize: vertical; font-family: inherit; }
+  textarea.obs-area:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  .fotos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin-top: 10px; }
+  .fotos-grid .thumb { position: relative; cursor: pointer; }
+  .fotos-grid .thumb img { width: 100%; height: 80px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
+  .fotos-grid .thumb::after { content: "✕"; position: absolute; top: 2px; right: 2px; background: rgba(155,28,23,.85);
+              color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; line-height: 18px; text-align: center; }
 </style>
 </head>
 <body>
@@ -403,6 +412,65 @@
         </div>
         <div id="iaStatus" class="ia-soon hidden" style="margin-top:10px;"></div>
         <textarea id="iaTexto" class="ia-texto hidden" readonly></textarea>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h2>Relatório de instalação (PDF)</h2>
+        <p class="field-note" style="margin-top:-6px;">Gera um relatório para enviar ao cliente. Use "Salvar como PDF" na janela de impressão que abrir.</p>
+
+        <div class="grid" style="margin-top:6px;">
+          <div class="full">
+            <label for="relEmpresa">Empresa / contato (cabeçalho)</label>
+            <input type="text" id="relEmpresa" placeholder="Ex.: Clima Frio Refrigeração · (00) 00000-0000">
+          </div>
+          <div class="full">
+            <label>Logo da empresa (opcional)</label>
+            <div class="foto-box" style="margin-bottom:0;">
+              <label for="relLogo">🖼️ Escolher logo</label>
+              <input type="file" id="relLogo" accept="image/*">
+              <div class="foto-hint">Aparece no topo do relatório.</div>
+              <img id="relLogoPreview" class="hidden" alt="prévia da logo" style="max-height:80px;">
+            </div>
+          </div>
+          <div>
+            <label for="relCliente">Cliente</label>
+            <input type="text" id="relCliente" placeholder="Nome do cliente">
+          </div>
+          <div>
+            <label for="relData">Data</label>
+            <input type="date" id="relData">
+          </div>
+          <div class="full">
+            <label for="relLocal">Local / endereço</label>
+            <input type="text" id="relLocal" placeholder="Endereço da instalação">
+          </div>
+          <div>
+            <label for="relTecnico">Técnico responsável</label>
+            <input type="text" id="relTecnico" placeholder="Seu nome">
+          </div>
+          <div>
+            <label for="relRegistro">Registro / OS (opcional)</label>
+            <input type="text" id="relRegistro" placeholder="Nº da ordem de serviço">
+          </div>
+          <div class="full">
+            <label for="relObs">Observações</label>
+            <textarea id="relObs" class="obs-area" placeholder="Anotações livres sobre a instalação, materiais, pendências…"></textarea>
+          </div>
+          <div class="full">
+            <label>Fotos da instalação (entram no relatório)</label>
+            <div class="foto-box" style="margin-bottom:0;">
+              <label for="relFotos">📷 Adicionar fotos</label>
+              <input type="file" id="relFotos" accept="image/*" multiple>
+              <div class="foto-hint">Pode selecionar várias. Toque numa foto para removê-la.</div>
+              <div id="relFotosGrid" class="fotos-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:4px;">
+          <button type="button" id="btnPDF">📄 Gerar relatório (PDF)</button>
+        </div>
+        <div class="field-note" style="margin-top:8px;">Dica: clique em "Avaliar funcionamento" antes, para o relatório incluir o resultado e o diagnóstico.</div>
       </div>
     </div>
   </section>
@@ -1040,6 +1108,180 @@ function compartilharIA() {
   }
 }
 
+/* ---------- Relatório PDF ---------- */
+let relLogoData = null;        // data URL da logo
+let relFotos = [];             // array de data URLs das fotos
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function lerArquivoComoDataURL(file, cb) {
+  const r = new FileReader();
+  r.onload = function () { cb(r.result); };
+  r.readAsDataURL(file);
+}
+function renderFotosGrid() {
+  const grid = document.getElementById("relFotosGrid");
+  grid.innerHTML = "";
+  relFotos.forEach(function (src, i) {
+    const d = document.createElement("div");
+    d.className = "thumb";
+    d.title = "Remover foto";
+    const img = document.createElement("img");
+    img.src = src; img.alt = "foto " + (i + 1);
+    d.appendChild(img);
+    d.addEventListener("click", function () { relFotos.splice(i, 1); renderFotosGrid(); });
+    grid.appendChild(d);
+  });
+}
+
+function dataFormatada() {
+  const v = document.getElementById("relData").value; // yyyy-mm-dd
+  if (!v) return "";
+  const p = v.split("-");
+  return p.length === 3 ? (p[2] + "/" + p[1] + "/" + p[0]) : v;
+}
+
+function gerarPDF() {
+  const gas = document.getElementById("gas").value;
+  const modelo = document.getElementById("modelo").value === NOVO
+    ? (document.getElementById("novoNome").value || "(novo modelo)")
+    : document.getElementById("modelo").value;
+
+  const empresa = document.getElementById("relEmpresa").value.trim();
+  const cliente = document.getElementById("relCliente").value.trim();
+  const local = document.getElementById("relLocal").value.trim();
+  const tecnico = document.getElementById("relTecnico").value.trim();
+  const registro = document.getElementById("relRegistro").value.trim();
+  const obs = document.getElementById("relObs").value.trim();
+  const data = dataFormatada();
+
+  function v(id, suf, casas) {
+    const n = num(id);
+    return isNaN(n) ? "—" : fmt(n, casas == null ? 1 : casas) + (suf || "");
+  }
+  function linha(rot, val) { return '<tr><th>' + esc(rot) + '</th><td>' + val + '</td></tr>'; }
+
+  // --- Blocos de tabela ---
+  const aparelho =
+    linha("Modelo", esc(modelo)) +
+    linha("Gás", esc(gas)) +
+    linha("Capacidade", v("btu", " BTU/h", 0)) +
+    linha("Tensão / Corrente nominal", v("tensao", " V", 0) + " / " + v("corrNom", " A", 1)) +
+    linha("Carga de fábrica", v("cargaFab", " g", 0)) +
+    linha("Faixa de pressão de sucção", v("pMin", "", 0) + "–" + v("pMax", " psi", 0));
+
+  const est = estadoSelecionado();
+  const instalacao =
+    linha("Comprimento da tubulação", v("compInst", " m", 1)) +
+    linha("Desnível", v("desnInst", " m", 1)) +
+    linha("Estado do aparelho", esc(est ? ESTADO_LABEL[est] : "—")) +
+    linha("Veredito de gás", esc(vereditoGasTexto()));
+
+  // Ideais
+  const ideais = calcularIdeais();
+  let ideaisHtml = "";
+  ideais.forEach(function (l) { ideaisHtml += linha(l[0], esc(l[1])); });
+
+  // Leituras medidas
+  const prep = [];
+  if (document.getElementById("chkFiltros").checked) prep.push("filtros limpos");
+  if (document.getElementById("chkFrio").checked) prep.push("modo frio");
+  if (document.getElementById("chkTempo").checked) prep.push("15 min+");
+  const leituras =
+    linha("Pressão de sucção", v("pLida", " psi", 0)) +
+    linha("Temp. tubo de sucção", v("tTubo", " °C", 1)) +
+    linha("Ar de retorno / insuflado", v("tRetorno", " °C", 1) + " / " + v("tInsufla", " °C", 1)) +
+    linha("Temp. externa", v("tExterna", " °C", 1)) +
+    linha("Corrente lida", v("corrLida", " A", 1)) +
+    linha("Condições de medição", esc(prep.length ? prep.join(", ") : "nenhuma marcada"));
+
+  // Resultado
+  let resultadoHtml = "";
+  if (ultimaAvaliacao) {
+    resultadoHtml += '<div class="veredito v-' + (ultimaAvaliacao.finalTxt.indexOf("NÃO") === 0 ? "bad" : ultimaAvaliacao.finalTxt.indexOf("RESSALVAS") >= 0 ? "warn" : ultimaAvaliacao.finalTxt === "OK" ? "ok" : "info") + '">' +
+      esc(ultimaAvaliacao.finalTxt) + '<span>' + esc(ultimaAvaliacao.finalSub) + '</span></div>';
+    if (ultimaAvaliacao.diag) resultadoHtml += '<p class="diag-p"><b>Diagnóstico provável:</b> ' + esc(ultimaAvaliacao.diag) + '</p>';
+    resultadoHtml += '<table class="rt">';
+    ultimaAvaliacao.itens.forEach(function (it) {
+      resultadoHtml += '<tr><th>' + esc(it.nome) + '</th><td>' + esc(it.val) + '</td><td class="st st-' + it.status + '">' + TAG[it.status] + '</td></tr>';
+    });
+    resultadoHtml += '</table>';
+  } else {
+    resultadoHtml = '<p class="aviso">Avaliação não executada. Clique em "Avaliar funcionamento" antes de gerar, para incluir o veredito.</p>';
+  }
+
+  // Fotos
+  let fotosHtml = "";
+  if (relFotos.length) {
+    fotosHtml = '<h3>Fotos da instalação</h3><div class="fotos">';
+    relFotos.forEach(function (src) { fotosHtml += '<img src="' + src + '">'; });
+    fotosHtml += '</div>';
+  }
+
+  const logoHtml = relLogoData ? '<img class="logo" src="' + relLogoData + '">' : '';
+  const titulo = "Relatório de Instalação — Ar-condicionado Split";
+
+  const html =
+'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">' +
+'<meta name="viewport" content="width=device-width, initial-scale=1">' +
+'<title>' + esc(titulo) + '</title><style>' +
+'* { box-sizing: border-box; } body { font: 13px/1.5 Arial, sans-serif; color: #1a2330; margin: 0; padding: 24px; }' +
+'.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0b6ea8; padding-bottom: 12px; margin-bottom: 16px; }' +
+'.head h1 { font-size: 18px; margin: 0 0 4px; color: #0b6ea8; } .head .emp { font-size: 12px; color: #444; white-space: pre-line; }' +
+'.logo { max-height: 70px; max-width: 200px; }' +
+'.meta { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; font-size: 12px; margin-bottom: 16px; }' +
+'.meta div { padding: 3px 0; border-bottom: 1px solid #eee; } .meta b { color: #555; }' +
+'h2 { font-size: 14px; color: #0b6ea8; margin: 18px 0 6px; border-bottom: 1px solid #d9dfe6; padding-bottom: 3px; }' +
+'h3 { font-size: 13px; margin: 14px 0 6px; }' +
+'table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }' +
+'th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #eee; vertical-align: top; font-size: 12px; }' +
+'th { width: 40%; color: #555; font-weight: 600; }' +
+'table.rt td.st { width: 70px; text-align: center; font-weight: 700; border-radius: 0; }' +
+'.st-ok { color: #1c6b2e; } .st-warn { color: #8a5a00; } .st-bad { color: #9b1c17; } .st-info { color: #555; }' +
+'.veredito { font-size: 20px; font-weight: 800; padding: 12px 14px; border-radius: 8px; border: 2px solid; margin: 4px 0 10px; }' +
+'.veredito span { display: block; font-size: 12px; font-weight: 500; margin-top: 2px; }' +
+'.v-ok { background: #e4f6e7; color: #1c6b2e; border-color: #8fd79c; } .v-warn { background: #fff4d6; color: #8a5a00; border-color: #f0cf6a; }' +
+'.v-bad { background: #fde3e1; color: #9b1c17; border-color: #f0a29c; } .v-info { background: #e7eef5; color: #324a60; border-color: #b6c7d8; }' +
+'.diag-p { background: #e7eef5; padding: 8px 10px; border-radius: 6px; font-size: 12px; }' +
+'.aviso { background: #fff4d6; color: #8a5a00; padding: 8px 10px; border-radius: 6px; font-size: 12px; }' +
+'.obs { white-space: pre-wrap; border: 1px solid #d9dfe6; border-radius: 6px; padding: 10px; min-height: 48px; font-size: 12px; }' +
+'.fotos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; } .fotos img { width: 100%; border: 1px solid #ccc; border-radius: 4px; }' +
+'.ass { display: flex; gap: 40px; margin-top: 42px; } .ass div { flex: 1; border-top: 1px solid #333; padding-top: 4px; text-align: center; font-size: 12px; }' +
+'.seg { background: #fde3e1; color: #9b1c17; border: 1px solid #f0a29c; border-radius: 6px; padding: 8px 10px; font-size: 11px; margin-top: 16px; }' +
+'.foot { margin-top: 20px; font-size: 10px; color: #888; text-align: center; }' +
+'@media print { body { padding: 0; } .fotos img, table, .veredito { page-break-inside: avoid; } }' +
+'</style></head><body>' +
+'<div class="head"><div><h1>' + esc(titulo) + '</h1>' + (empresa ? '<div class="emp">' + esc(empresa) + '</div>' : '') + '</div>' + logoHtml + '</div>' +
+'<div class="meta">' +
+'<div><b>Cliente:</b> ' + esc(cliente || "—") + '</div>' +
+'<div><b>Data:</b> ' + esc(data || "—") + '</div>' +
+'<div><b>Local:</b> ' + esc(local || "—") + '</div>' +
+'<div><b>Técnico:</b> ' + esc(tecnico || "—") + '</div>' +
+(registro ? '<div><b>Registro / OS:</b> ' + esc(registro) + '</div>' : '') +
+'</div>' +
+'<h2>Aparelho</h2><table>' + aparelho + '</table>' +
+'<h2>Instalação</h2><table>' + instalacao + '</table>' +
+(ideaisHtml ? '<h2>Leituras ideais esperadas</h2><table>' + ideaisHtml + '</table>' : '') +
+'<h2>Leituras medidas</h2><table>' + leituras + '</table>' +
+'<h2>Resultado</h2>' + resultadoHtml +
+(obs ? '<h2>Observações</h2><div class="obs">' + esc(obs) + '</div>' : '') +
+fotosHtml +
+'<div class="seg"><b>Segurança:</b> Sistema com 220 V, alta pressão e gás ' + esc(gas) + '. Serviço restrito a profissional capacitado. As faixas são referências de campo; o resultado OK não confirma o peso exato do gás, que só a recarga por balança garante.</div>' +
+'<div class="ass"><div>Assinatura do técnico</div><div>Assinatura do cliente</div></div>' +
+'<div class="foot">Gerado pela página de teste de ar-condicionado split.</div>' +
+'<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script>' +
+'</body></html>';
+
+  const w = window.open("", "_blank");
+  if (!w) { alert("Não foi possível abrir a janela do relatório. Permita pop-ups para este site e tente de novo."); return; }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+}
+
 /* ---------- Eventos ---------- */
 function salvarModeloAtual() {
   const sel = document.getElementById("modelo");
@@ -1098,10 +1340,33 @@ document.getElementById("btnLimpar").addEventListener("click", limparLeituras);
 document.getElementById("btnCopiarIA").addEventListener("click", copiarParaIA);
 document.getElementById("btnCompartilharIA").addEventListener("click", compartilharIA);
 
+document.getElementById("relLogo").addEventListener("change", function () {
+  const f = this.files && this.files[0];
+  if (!f) return;
+  lerArquivoComoDataURL(f, function (url) {
+    relLogoData = url;
+    const img = document.getElementById("relLogoPreview");
+    img.src = url; img.classList.remove("hidden");
+  });
+});
+document.getElementById("relFotos").addEventListener("change", function () {
+  const files = this.files ? Array.prototype.slice.call(this.files) : [];
+  files.forEach(function (f) {
+    lerArquivoComoDataURL(f, function (url) { relFotos.push(url); renderFotosGrid(); });
+  });
+  this.value = ""; // permite re-selecionar a mesma foto
+});
+document.getElementById("btnPDF").addEventListener("click", gerarPDF);
+
 /* ---------- Início ---------- */
 (function init() {
   preencherSelectModelos(MODELO_PADRAO.nome);
   aplicarModelo(MODELO_PADRAO.nome);
+  try {
+    const hoje = new Date();
+    const iso = hoje.getFullYear() + "-" + String(hoje.getMonth() + 1).padStart(2, "0") + "-" + String(hoje.getDate()).padStart(2, "0");
+    document.getElementById("relData").value = iso;
+  } catch (e) {}
 })();
 </script>
 </body>
