@@ -688,9 +688,17 @@ function calcularIdeais() {
     linhas.push(["Superaquecimento", fmt(shOkMin,1) + " a " + fmt(shOkMax,1) + " °C"]);
   }
 
-  // Temp. do tubo de sucção ideal = saturação + superaquecimento
-  if (satMin !== null && satMax !== null && !isNaN(shOkMin) && !isNaN(shOkMax)) {
-    linhas.push(["Temp. do tubo de sucção", fmt(satMin + shOkMin,1) + " a " + fmt(satMax + shOkMax,1) + " °C"]);
+  // Temp. do tubo de sucção ideal = saturação + superaquecimento.
+  // Se há pressão lida (dentro da tabela), ancoramos na saturação REAL dessa pressão,
+  // para não contradizer o veredito. Sem pressão lida, mostramos a faixa ampla e avisamos.
+  if (!isNaN(shOkMin) && !isNaN(shOkMax)) {
+    const pLida = num("pLida");
+    const satLida = isNaN(pLida) ? null : tempSaturacao(gas, pLida);
+    if (satLida !== null) {
+      linhas.push(["Temp. do tubo de sucção (na pressão lida)", fmt(satLida + shOkMin,1) + " a " + fmt(satLida + shOkMax,1) + " °C"]);
+    } else if (satMin !== null && satMax !== null) {
+      linhas.push(["Temp. do tubo de sucção (faixa ampla; critério real = superaquecimento)", fmt(satMin + shOkMin,1) + " a " + fmt(satMax + shOkMax,1) + " °C"]);
+    }
   }
 
   if (!isNaN(dtOkMin) && !isNaN(dtOkMax)) {
@@ -875,6 +883,7 @@ function avaliar() {
   const solucoes = montarSolucoes(finalKey, itens);
   ultimaAvaliacao = { finalTxt: finalTxt, finalSub: finalSub, diag: diag, itens: itens, solucoes: solucoes, superaq: superaq };
   renderResultado(finalKey, finalTxt, finalSub, diag, itens, solucoes);
+  renderIdeais(); // reancora a temp. do tubo na pressão lida, se o usuário voltar ao passo 3
 }
 
 /* ---------- Possíveis soluções ---------- */
